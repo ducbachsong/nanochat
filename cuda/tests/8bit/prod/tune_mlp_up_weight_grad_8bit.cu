@@ -1,8 +1,8 @@
 // tune_mlp_up_weight_grad_8bit.cu — the timings of cuda/kernels/8bit/prod/mlp_up_weight_grad_8bit.cuh (mlp_up_weight_grad_8bit): mlp_up_weight_grad += mlp_up_output_gradᵀ · ln2_output, the product in 8 bits, on a training
 // micro-batch of GPT2_ROWS rows; apart from test_mlp_up_weight_grad_8bit.cu so the tests only check. Each setting is timed taking turns
 // with the others over SWEEP_ROUNDS rounds, rounds WARM_UP_STEPS + 1 on averaged:
-//     part 1   this file's setting, with its rounding (mlp_up_weight_grad_8bit) and without (the product alone), against PyTorch's
-//              bfloat16 matmul (cuBLAS)
+//     part 1   this file's setting, its rounding included, against PyTorch's FP8 product (its tensorwise
+//              rounding to E4M3, then torch::_scaled_mm: cuBLASLt)
 //     part 2   every square (1 or 2 warpgroups x 64 or 128 columns x 1 to 4 sets of tiles)
 //     part 3   at part 2's fastest square: every block order, block count and cluster
 //              and split count
@@ -13,6 +13,7 @@
 #include <torch/types.h>              // torch::randn, torch::matmul; before CUDA headers
 #include <string>
 #include <torch/utils.h>              // torch::manual_seed
+#include <utility>
 #include <vector>
 #include "../../common/test_helpers.h"          // print_test_name
 #include "../../tune_helpers.h"          // gpu_milliseconds, peak_bf16_flops, start_tune_log
@@ -50,6 +51,20 @@ static torch::Tensor pytorch_bf16_copy_of(const Tensor &source_tensor)
     return torch::from_blob(floats_tensor.data(), sizes_list, torch::TensorOptions().dtype(torch::kFloat).device(torch::kCUDA))
         .clone()
         .to(torch::kBFloat16);
+}
+
+/// Gives a tensor rounded to FP8 E4M3 with one scale for the whole tensor, and that scale, as torchao's tensorwise float8.
+///
+///   tensor   bfloat16, on the GPU
+static std::pair<torch::Tensor, torch::Tensor> pytorch_fp8_of(const torch::Tensor &tensor)
+{
+    // The scale: its largest |value| / HARDWARE_E4M3_LARGEST, exact (from this tensor), a float of one value, what
+    // torch::_scaled_mm multiplies the sums back by; each value / scale, clamped to the E4M3 range, rounded. As
+    // tune_model.cu's pytorch_to_fp8.
+    torch::Tensor scale_tensor = tensor.abs().max().to(torch::kFloat).clamp_min(1e-12) / HARDWARE_E4M3_LARGEST;   // 1e-12: a tensor of 0s
+    torch::Tensor fp8_tensor =
+        (tensor.to(torch::kFloat) / scale_tensor).clamp(-HARDWARE_E4M3_LARGEST, HARDWARE_E4M3_LARGEST).to(torch::kFloat8_e4m3fn);
+    return {fp8_tensor, scale_tensor};
 }
 
 /// The product's operands, outputs and copies at GPT-2's size.
@@ -206,40 +221,56 @@ static int files_splits(void)
 
 static void time_against_cublas(const Product &product_val)
 {
-    // Prints this file's setting's time with its rounding and without, and PyTorch's bfloat16 matmul's (cuBLAS),
-    // TIMED_STEPS of each taking turns, steps WARM_UP_STEPS + 1 on averaged, with TFLOPS (of the product) and the share
-    // of this GPU's bfloat16 peak (8-bit's peak is twice it).
-    torch::Tensor output_grad_turned_tensor = pytorch_bf16_copy_of(product_val.output_grad_tensor).t();
+    // Prints this file's setting's time, its rounding included, against PyTorch's FP8 product of the same values: both
+    // sides rounded to E4M3 with one scale for the tensor (pytorch_fp8_of: torchao's tensorwise float8), then
+    // torch::_scaled_mm (cuBLASLt) with fast accumulation (the tensor cores' own sums, as this file's PROMOTION_STEPS
+    // 0); output_grad and input turned in their rounding, the product added onto the old weight_grad.
+    // TIMED_STEPS of each taking turns, steps WARM_UP_STEPS + 1 on averaged, with TFLOPS (of the product) and the share of
+    // this GPU's FP8 peak (twice its bfloat16 peak). PyTorch's rounding runs eager, a kernel a step. Then the two
+    // products alone: mine on its copies, cuBLASLt's on inputs rounded once before the timing, the same extras.
+    torch::Tensor output_grad_tensor = pytorch_bf16_copy_of(product_val.output_grad_tensor);
     torch::Tensor input_tensor = pytorch_bf16_copy_of(product_val.input_tensor);
     torch::Tensor pytorch_output_tensor = torch::zeros({ROWS, COLUMNS}, torch::TensorOptions().dtype(torch::kBFloat16).device(torch::kCUDA));
-    double totals_list[3] = {};
+    std::pair<torch::Tensor, torch::Tensor> grad_ready_pair = pytorch_fp8_of(output_grad_tensor.t().contiguous());   // the product alone's: rounded once
+    std::pair<torch::Tensor, torch::Tensor> input_ready_pair = pytorch_fp8_of(input_tensor.t().contiguous());
+    double totals_list[4] = {};
     for (int step_index_val = 1; step_index_val <= TIMED_STEPS; step_index_val++)
     {
-        float times_list[3];
+        float times_list[4];
         times_list[0] = gpu_milliseconds([&] { mlp_up_weight_grad_8bit(product_val.output_tensor, product_val.output_grad_tensor, product_val.input_tensor, product_val.copies_val); });
         times_list[1] = gpu_milliseconds([&] {
+            auto [grad_fp8_tensor, grad_scale_tensor] = pytorch_fp8_of(output_grad_tensor.t().contiguous());   // output_gradᵀ {out, rows}: row-major
+            auto [input_fp8_tensor, input_scale_tensor] = pytorch_fp8_of(input_tensor.t().contiguous());       // inputᵀ {in, rows}: column-major {rows, in}
+            pytorch_output_tensor.add_(torch::_scaled_mm(grad_fp8_tensor, input_fp8_tensor.t(), grad_scale_tensor, input_scale_tensor,
+                                                         std::nullopt, std::nullopt, torch::kBFloat16, true));
+        });
+        times_list[2] = gpu_milliseconds([&] {
             mine_at<MLP_UP_WEIGHT_GRAD_8BIT_ROW_GROUPS, MLP_UP_WEIGHT_GRAD_8BIT_COLUMNS, MLP_UP_WEIGHT_GRAD_8BIT_STAGES, MLP_UP_WEIGHT_GRAD_8BIT_CLUSTER>(product_val, MLP_UP_WEIGHT_GRAD_8BIT_SPLITS, MLP_UP_WEIGHT_GRAD_8BIT_BLOCK_ROWS_PER_GROUP, MLP_UP_WEIGHT_GRAD_8BIT_BLOCKS);
         });
-        times_list[2] = gpu_milliseconds([&] { pytorch_output_tensor.addmm_(output_grad_turned_tensor, input_tensor); });
+        times_list[3] = gpu_milliseconds([&] {
+            pytorch_output_tensor.add_(torch::_scaled_mm(grad_ready_pair.first, input_ready_pair.first.t(), grad_ready_pair.second,
+                                                         input_ready_pair.second, std::nullopt, std::nullopt, torch::kBFloat16, true));
+        });
         if (step_index_val <= WARM_UP_STEPS)
             continue;
-        for (int side_index_val = 0; side_index_val < 3; side_index_val++)
+        for (int side_index_val = 0; side_index_val < 4; side_index_val++)
             totals_list[side_index_val] += times_list[side_index_val];
     }
     const int averaged_val = TIMED_STEPS - WARM_UP_STEPS;
-    const char *names_list[3] = {"mine, rounding included", "mine, the product alone", "PyTorch (cuBLAS, bfloat16)"};
+    const char *names_list[4] = {"mine, rounding included", "PyTorch FP8 (its rounding + cuBLASLt + add)", "mine, the product alone",
+                                 "cuBLASLt FP8, the product alone"};
     print_test_name(__func__);
     printf("    mlp up weight grad: output {%d, %d}, a sum of %d: %.1f GFLOP\n", ROWS, COLUMNS, SUM_LENGTH,
            (double)FLOPS_PER_MULTIPLY_ADD * ROWS * COLUMNS * SUM_LENGTH / GIGA);
-    printf("    average of steps %d..%d:              ms     TFLOPS   of bf16 peak\n", WARM_UP_STEPS + 1, TIMED_STEPS);
-    for (int side_index_val = 0; side_index_val < 3; side_index_val++)
+    printf("    average of steps %d..%d:                      ms     TFLOPS   of FP8 peak\n", WARM_UP_STEPS + 1, TIMED_STEPS);
+    for (int side_index_val = 0; side_index_val < 4; side_index_val++)
     {
         double milliseconds_val = totals_list[side_index_val] / averaged_val;
-        printf("        %-28s %9.3f   %8.1f   %6.1f%%\n", names_list[side_index_val], milliseconds_val, tflops_of(milliseconds_val),
-               100.0 * tflops_of(milliseconds_val) * TERA / peak_bf16_flops());
+        printf("        %-42s %9.3f   %8.1f   %6.1f%%\n", names_list[side_index_val], milliseconds_val, tflops_of(milliseconds_val),
+               100.0 * tflops_of(milliseconds_val) * TERA / (2.0 * peak_bf16_flops()));
     }
-    printf("    cuBLAS takes %.2fx as long as mine with the rounding, %.2fx as long as the product alone\n", totals_list[2] / totals_list[0],
-           totals_list[2] / totals_list[1]);
+    printf("    PyTorch's FP8 takes %.2fx as long as mine; cuBLASLt's product alone %.2fx as long as mine alone\n",
+           totals_list[1] / totals_list[0], totals_list[3] / totals_list[2]);
 }
 
 // ══ part 2: every square ══════════════════════════════════════════════════════

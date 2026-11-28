@@ -1,0 +1,2 @@
+8:#define TIMED_STEPS 5                    // steps (or updates, or norms) timed of each side
+28:TIMED_STEPS = 5        # tune_helpers.h's

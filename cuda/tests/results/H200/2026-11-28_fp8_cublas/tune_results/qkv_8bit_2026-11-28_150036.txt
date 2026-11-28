@@ -1,0 +1,96 @@
+log: cuda/tests/results/H200/qkv_8bit_2026-11-28_150036.txt
+GPU: NVIDIA H200   compute 9.0   132 SMs   150.1 GB   peak memory bandwidth 4814 GB/s   peak bfloat16 1071 TFLOPS   CUDA 13.4
+
+
+time_against_cublas
+    qkv: output {16384, 4608}, a sum of 1536: 231.9 GFLOP
+    average of steps 3..20:                      ms     TFLOPS   of FP8 peak
+        mine, rounding included                        0.269      861.7     40.2%
+        PyTorch FP8 (its rounding + cuBLASLt)          0.573      404.6     18.9%
+        mine, the product alone                        0.203     1142.3     53.4%
+        cuBLASLt FP8, the product alone                0.195     1190.5     55.6%
+    PyTorch's FP8 takes 2.13x as long as mine; cuBLASLt's product alone 0.96x as long as mine alone
+
+time_each_square
+    ms, average of rounds 3..20; warpgroups x columns x sets of tiles
+        1 x  64 x 1      0.397 ms    584.2 TFLOPS
+        1 x  64 x 2      0.332 ms    698.5 TFLOPS
+        1 x  64 x 3      0.325 ms    714.2 TFLOPS
+        1 x  64 x 4      0.322 ms    720.1 TFLOPS
+        1 x 128 x 1      0.341 ms    679.5 TFLOPS
+        1 x 128 x 2      0.284 ms    816.4 TFLOPS
+        1 x 128 x 3      0.279 ms    832.5 TFLOPS
+        1 x 128 x 4      0.320 ms    724.2 TFLOPS
+        2 x  64 x 1      0.346 ms    670.0 TFLOPS
+        2 x  64 x 2      0.287 ms    809.1 TFLOPS
+        2 x  64 x 3      0.278 ms    833.2 TFLOPS
+        2 x  64 x 4      0.313 ms    740.0 TFLOPS
+        2 x 128 x 1      0.410 ms    565.7 TFLOPS
+        2 x 128 x 2      0.280 ms    829.6 TFLOPS
+        2 x 128 x 3      0.224 ms   1033.2 TFLOPS
+        2 x 128 x 4      0.203 ms   1139.8 TFLOPS   (this file's)
+    fastest: 2 x 128 x 4
+
+time_each_choice
+    ms, average of rounds 3..20, at 2 x 128 x 4
+        clusters of 1,  1 rows a group, persistent          0.211 ms   1097.0 TFLOPS
+        clusters of 1,  1 rows a group, one a square        0.269 ms    862.4 TFLOPS
+        clusters of 1,  4 rows a group, persistent          0.216 ms   1074.7 TFLOPS
+        clusters of 1,  4 rows a group, one a square        0.270 ms    859.4 TFLOPS
+        clusters of 1, 16 rows a group, persistent          0.225 ms   1031.2 TFLOPS
+        clusters of 1, 16 rows a group, one a square        0.280 ms    829.5 TFLOPS
+        clusters of 1, 64 rows a group, persistent          0.226 ms   1027.5 TFLOPS
+        clusters of 1, 64 rows a group, one a square        0.273 ms    850.5 TFLOPS
+        clusters of 2,  1 rows a group, persistent          0.220 ms   1052.4 TFLOPS
+        clusters of 2,  1 rows a group, one a square        0.306 ms    758.4 TFLOPS
+        clusters of 2,  4 rows a group, persistent          0.225 ms   1033.0 TFLOPS
+        clusters of 2,  4 rows a group, one a square        0.312 ms    742.7 TFLOPS
+        clusters of 2, 16 rows a group, persistent          0.232 ms   1001.7 TFLOPS
+        clusters of 2, 16 rows a group, one a square        0.313 ms    741.9 TFLOPS
+        clusters of 2, 64 rows a group, persistent          0.236 ms    984.1 TFLOPS
+        clusters of 2, 64 rows a group, one a square        0.309 ms    751.6 TFLOPS
+
+time_each_variant
+    ms, average of rounds 3..20, at 2 x 128 x 4
+        producer 24 registers, 0 in flight, promotion 0      0.212 ms   1095.3 TFLOPS
+        producer 24 registers, 1 in flight, promotion 0      0.225 ms   1031.9 TFLOPS
+        producer 24 registers, 2 in flight, promotion 0      0.254 ms    914.7 TFLOPS
+        producer 24 registers, 3 in flight, promotion 0      0.347 ms    668.2 TFLOPS
+        producer 32 registers, 0 in flight, promotion 0      0.215 ms   1078.0 TFLOPS
+        producer 32 registers, 1 in flight, promotion 0      0.225 ms   1030.9 TFLOPS
+        producer 32 registers, 2 in flight, promotion 0      0.255 ms    911.1 TFLOPS
+        producer 32 registers, 3 in flight, promotion 0      0.348 ms    667.4 TFLOPS
+        producer 40 registers, 0 in flight, promotion 0      0.216 ms   1075.1 TFLOPS
+        producer 40 registers, 1 in flight, promotion 0      0.225 ms   1031.8 TFLOPS
+        producer 40 registers, 2 in flight, promotion 0      0.253 ms    916.5 TFLOPS
+        producer 40 registers, 3 in flight, promotion 0      0.348 ms    665.5 TFLOPS
+        producer 48 registers, 0 in flight, promotion 0      0.215 ms   1076.4 TFLOPS
+        producer 48 registers, 1 in flight, promotion 0      0.224 ms   1033.6 TFLOPS
+        producer 48 registers, 2 in flight, promotion 0      0.253 ms    916.1 TFLOPS
+        producer 48 registers, 3 in flight, promotion 0      0.344 ms    673.8 TFLOPS
+        producer 56 registers, 0 in flight, promotion 0      0.216 ms   1075.1 TFLOPS
+        producer 56 registers, 1 in flight, promotion 0      0.224 ms   1036.6 TFLOPS
+        producer 56 registers, 2 in flight, promotion 0      0.253 ms    916.2 TFLOPS
+        producer 56 registers, 3 in flight, promotion 0      0.345 ms    672.5 TFLOPS
+        producer 24 registers, 0 in flight, promotion 0      0.215 ms   1078.3 TFLOPS
+        producer 24 registers, 0 in flight, promotion 1      0.240 ms    967.0 TFLOPS
+        producer 24 registers, 0 in flight, promotion 2      0.238 ms    973.1 TFLOPS
+        producer 24 registers, 0 in flight, promotion 4      0.232 ms    998.9 TFLOPS
+        producer 24 registers, 0 in flight, promotion 8      0.229 ms   1011.3 TFLOPS
+    (the promotion changes the bits a little: every 4 steps was as accurate as every step on an H100 NVL; 0, never,
+     keeps the whole sum in the tensor cores, less accurate over a long sum)
+
+    for cuda/kernels/8bit/prod/qkv_8bit.cuh:
+#define QKV_8BIT_ROW_GROUPS 2
+#define QKV_8BIT_COLUMNS 128
+#define QKV_8BIT_STAGES 4
+#define QKV_8BIT_BLOCK_ROWS_PER_GROUP 1
+#define QKV_8BIT_CLUSTER 1
+#define QKV_8BIT_BLOCKS 0
+#define QKV_8BIT_PRODUCER_REGISTERS 24
+#define QKV_8BIT_IN_FLIGHT 0
+#define QKV_8BIT_PROMOTION_STEPS 0
+    (part 4's at this file's square: if parts 2 and 3 changed it, update the defines and run again; the promotion
+     changes the bits: take a faster one only if the tests stay within their tolerances)
+
+all tunes done

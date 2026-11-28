@@ -1,0 +1,20 @@
+cuda/tests/8bit/prod/tune_qkv_8bit.cu(346): warning #550-D: variable "best_staged_val" was set but never used
+      double best_registers_val = 1e30, best_promotion_val = 1e30, best_staged_val = 1e30;
+                                                                   ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+cuda/tests/8bit/prod/tune_qkv_8bit.cu(346): warning #550-D: variable "best_staged_val" was set but never used
+      double best_registers_val = 1e30, best_promotion_val = 1e30, best_staged_val = 1e30;
+                                                                   ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.

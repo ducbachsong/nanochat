@@ -1,0 +1,120 @@
+time_against_cublas
+    attention output: output {16384, 1536}, a sum of 1536: 77.3 GFLOP
+    average of steps 3..20:                      ms     TFLOPS   of FP8 peak
+        mine, rounding included                        0.140      553.4     25.8%
+        PyTorch FP8 (its rounding + cuBLASLt)          0.411      188.0      8.8%
+        mine, the product alone                        0.076     1012.4     47.3%
+        cuBLASLt FP8, the product alone                0.076     1011.8     47.3%
+    PyTorch's FP8 takes 2.94x as long as mine; cuBLASLt's product alone 1.00x as long as mine alone
+time_against_cublas
+    attention output input grad: output {16384, 1536}, a sum of 1536: 77.3 GFLOP
+    average of steps 3..20:                      ms     TFLOPS   of FP8 peak
+        mine, rounding included                        0.141      548.8     25.6%
+        PyTorch FP8 (its rounding + cuBLASLt)          0.429      180.3      8.4%
+        mine, the product alone                        0.076     1020.6     47.7%
+        cuBLASLt FP8, the product alone                0.074     1047.1     48.9%
+    PyTorch's FP8 takes 3.04x as long as mine; cuBLASLt's product alone 0.97x as long as mine alone
+time_against_cublas
+    attention output weight grad: output {1536, 1536}, a sum of 16384: 77.3 GFLOP
+    average of steps 3..20:                      ms     TFLOPS   of FP8 peak
+        mine, rounding included                        0.214      361.8     16.9%
+        PyTorch FP8 (its rounding + cuBLASLt + add)     0.984       78.5      3.7%
+        mine, the product alone                        0.094      819.7     38.3%
+        cuBLASLt FP8, the product alone                0.074     1043.9     48.8%
+    PyTorch's FP8 takes 4.61x as long as mine; cuBLASLt's product alone 0.79x as long as mine alone
+time_against_cublas
+    head: output {16384, 32768}, a sum of 1536: 1649.3 GFLOP
+    average of steps 3..20:                      ms     TFLOPS   of FP8 peak
+        mine, rounding included                        1.606     1027.0     48.0%
+        PyTorch FP8 (its rounding + cuBLASLt)          2.150      767.1     35.8%
+        mine, the product alone                        1.479     1115.4     52.1%
+        cuBLASLt FP8, the product alone                1.300     1268.3     59.2%
+    PyTorch's FP8 takes 1.34x as long as mine; cuBLASLt's product alone 0.88x as long as mine alone
+time_against_cublas
+    head input grad: output {16384, 1536}, a sum of 32768: 1649.3 GFLOP
+    average of steps 3..20:                      ms     TFLOPS   of FP8 peak
+        mine, rounding included                        2.138      771.3     36.0%
+        PyTorch FP8 (its rounding + cuBLASLt)          7.427      222.1     10.4%
+        mine, the product alone                        1.252     1317.6     61.5%
+        cuBLASLt FP8, the product alone                1.056     1561.9     73.0%
+    PyTorch's FP8 takes 3.47x as long as mine; cuBLASLt's product alone 0.84x as long as mine alone
+time_against_cublas
+    head weight grad: output {32768, 1536}, a sum of 16384: 1649.3 GFLOP
+    average of steps 3..20:                      ms     TFLOPS   of FP8 peak
+        mine, rounding included                        2.326      709.0     33.1%
+        PyTorch FP8 (its rounding + cuBLASLt + add)    10.529      156.6      7.3%
+        mine, the product alone                        1.286     1282.6     59.9%
+        cuBLASLt FP8, the product alone                1.149     1435.7     67.1%
+    PyTorch's FP8 takes 4.53x as long as mine; cuBLASLt's product alone 0.89x as long as mine alone
+time_against_cublas
+    mlp down: output {16384, 1536}, a sum of 6144: 309.2 GFLOP
+    average of steps 3..20:                      ms     TFLOPS   of FP8 peak
+        mine, rounding included                        0.416      743.0     34.7%
+        PyTorch FP8 (its rounding + cuBLASLt)          1.406      220.0     10.3%
+        mine, the product alone                        0.243     1275.0     59.5%
+        cuBLASLt FP8, the product alone                0.226     1371.1     64.0%
+    PyTorch's FP8 takes 3.38x as long as mine; cuBLASLt's product alone 0.93x as long as mine alone
+time_against_cublas
+    mlp down input grad: output {16384, 6144}, a sum of 1536: 309.2 GFLOP
+    average of steps 3..20:                      ms     TFLOPS   of FP8 peak
+        mine, rounding included                        0.516      599.6     28.0%
+        PyTorch FP8 (its rounding + cuBLASLt + GELU')     0.860      359.4     16.8%
+        mine, the product alone                        0.439      704.9     32.9%
+        cuBLASLt FP8, the product alone                0.398      776.0     36.2%
+    PyTorch's FP8 takes 1.67x as long as mine; cuBLASLt's product alone 0.91x as long as mine alone
+time_against_cublas
+    mlp down weight grad: output {1536, 6144}, a sum of 16384: 309.2 GFLOP
+    average of steps 3..20:                      ms     TFLOPS   of FP8 peak
+        mine, rounding included                        0.537      575.5     26.9%
+        PyTorch FP8 (its rounding + cuBLASLt + add)     2.400      128.8      6.0%
+        mine, the product alone                        0.266     1162.4     54.3%
+        cuBLASLt FP8, the product alone                0.229     1351.4     63.1%
+    PyTorch's FP8 takes 4.47x as long as mine; cuBLASLt's product alone 0.86x as long as mine alone
+time_against_cublas
+    mlp up: output {16384, 6144}, a sum of 1536: 309.2 GFLOP
+    average of steps 3..20:                      ms     TFLOPS   of FP8 peak
+        mine, rounding included                        0.410      755.1     35.3%
+        PyTorch FP8 (its rounding + cuBLASLt + GELU)     0.772      400.8     18.7%
+        mine, the product alone                        0.342      903.6     42.2%
+        cuBLASLt FP8, the product alone                0.367      842.4     39.3%
+    PyTorch's FP8 takes 1.88x as long as mine; cuBLASLt's product alone 1.07x as long as mine alone
+time_against_cublas
+    mlp up input grad: output {16384, 1536}, a sum of 6144: 309.2 GFLOP
+    average of steps 3..20:                      ms     TFLOPS   of FP8 peak
+        mine, rounding included                        0.420      736.4     34.4%
+        PyTorch FP8 (its rounding + cuBLASLt)          1.465      211.1      9.9%
+        mine, the product alone                        0.241     1281.5     59.9%
+        cuBLASLt FP8, the product alone                0.222     1390.5     64.9%
+    PyTorch's FP8 takes 3.49x as long as mine; cuBLASLt's product alone 0.92x as long as mine alone
+time_against_cublas
+    mlp up weight grad: output {6144, 1536}, a sum of 16384: 309.2 GFLOP
+    average of steps 3..20:                      ms     TFLOPS   of FP8 peak
+        mine, rounding included                        0.538      574.5     26.8%
+        PyTorch FP8 (its rounding + cuBLASLt + add)     2.399      128.9      6.0%
+        mine, the product alone                        0.267     1158.0     54.1%
+        cuBLASLt FP8, the product alone                0.230     1343.0     62.7%
+    PyTorch's FP8 takes 4.46x as long as mine; cuBLASLt's product alone 0.86x as long as mine alone
+time_against_cublas
+    qkv: output {16384, 4608}, a sum of 1536: 231.9 GFLOP
+    average of steps 3..20:                      ms     TFLOPS   of FP8 peak
+        mine, rounding included                        0.269      861.7     40.2%
+        PyTorch FP8 (its rounding + cuBLASLt)          0.573      404.6     18.9%
+        mine, the product alone                        0.203     1142.3     53.4%
+        cuBLASLt FP8, the product alone                0.195     1190.5     55.6%
+    PyTorch's FP8 takes 2.13x as long as mine; cuBLASLt's product alone 0.96x as long as mine alone
+time_against_cublas
+    qkv input grad: output {16384, 1536}, a sum of 4608: 231.9 GFLOP
+    average of steps 3..20:                      ms     TFLOPS   of FP8 peak
+        mine, rounding included                        0.329      704.3     32.9%
+        PyTorch FP8 (its rounding + cuBLASLt)          1.131      205.1      9.6%
+        mine, the product alone                        0.185     1256.0     58.7%
+        cuBLASLt FP8, the product alone                0.172     1350.3     63.1%
+    PyTorch's FP8 takes 3.43x as long as mine; cuBLASLt's product alone 0.93x as long as mine alone
+time_against_cublas
+    qkv weight grad: output {4608, 1536}, a sum of 16384: 231.9 GFLOP
+    average of steps 3..20:                      ms     TFLOPS   of FP8 peak
+        mine, rounding included                        0.440      527.5     24.6%
+        PyTorch FP8 (its rounding + cuBLASLt + add)     1.979      117.2      5.5%
+        mine, the product alone                        0.214     1082.7     50.6%
+        cuBLASLt FP8, the product alone                0.194     1195.7     55.8%
+    PyTorch's FP8 takes 4.50x as long as mine; cuBLASLt's product alone 0.91x as long as mine alone

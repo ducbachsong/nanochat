@@ -1,0 +1,94 @@
+log: cuda/tests/results/H100/head_8bit_2026-11-28_143653.txt
+GPU: NVIDIA H100 PCIe   compute 9.0   114 SMs   85.0 GB   peak memory bandwidth 2039 GB/s   peak bfloat16 819 TFLOPS   CUDA 12.8
+
+
+time_against_cublas
+    head: output {16384, 32768}, a sum of 1536: 1649.3 GFLOP
+    average of steps 3..20:                      ms     TFLOPS   of FP8 peak
+        mine, rounding included                        2.355      700.4     42.7%
+        PyTorch FP8 (its rounding + cuBLASLt)          3.422      482.0     29.4%
+    PyTorch's FP8 takes 1.45x as long as mine
+
+time_each_square
+    ms, average of rounds 3..20; warpgroups x columns x sets of tiles
+        1 x  64 x 1      4.689 ms    351.8 TFLOPS
+        1 x  64 x 2      4.094 ms    402.8 TFLOPS
+        1 x  64 x 3      4.203 ms    392.4 TFLOPS
+        1 x  64 x 4      4.243 ms    388.7 TFLOPS
+        1 x 128 x 1      3.912 ms    421.6 TFLOPS
+        1 x 128 x 2      2.905 ms    567.7 TFLOPS
+        1 x 128 x 3      3.053 ms    540.2 TFLOPS
+        1 x 128 x 4      3.291 ms    501.1 TFLOPS
+        2 x  64 x 1      4.185 ms    394.1 TFLOPS
+        2 x  64 x 2      3.384 ms    487.3 TFLOPS
+        2 x  64 x 3      3.288 ms    501.6 TFLOPS
+        2 x  64 x 4      3.504 ms    470.6 TFLOPS
+        2 x 128 x 1      4.659 ms    354.0 TFLOPS
+        2 x 128 x 2      3.223 ms    511.6 TFLOPS
+        2 x 128 x 3      2.530 ms    651.9 TFLOPS
+        2 x 128 x 4      2.149 ms    767.4 TFLOPS   (this file's)
+    fastest: 2 x 128 x 4
+
+time_each_choice
+    ms, average of rounds 3..20, at 2 x 128 x 4
+        clusters of 1,  1 rows a group, persistent          2.806 ms    587.8 TFLOPS
+        clusters of 1,  1 rows a group, one a square        4.476 ms    368.4 TFLOPS
+        clusters of 1,  4 rows a group, persistent          2.412 ms    683.7 TFLOPS
+        clusters of 1,  4 rows a group, one a square        3.190 ms    517.0 TFLOPS
+        clusters of 1, 16 rows a group, persistent          2.331 ms    707.5 TFLOPS
+        clusters of 1, 16 rows a group, one a square        3.031 ms    544.1 TFLOPS
+        clusters of 1, 64 rows a group, persistent          2.345 ms    703.2 TFLOPS
+        clusters of 1, 64 rows a group, one a square        3.060 ms    539.0 TFLOPS
+        clusters of 2,  1 rows a group, persistent          2.744 ms    601.1 TFLOPS
+        clusters of 2,  1 rows a group, one a square        4.003 ms    412.0 TFLOPS
+        clusters of 2,  4 rows a group, persistent          2.467 ms    668.5 TFLOPS
+        clusters of 2,  4 rows a group, one a square        3.775 ms    436.9 TFLOPS
+        clusters of 2, 16 rows a group, persistent          2.432 ms    678.3 TFLOPS
+        clusters of 2, 16 rows a group, one a square        3.702 ms    445.6 TFLOPS
+        clusters of 2, 64 rows a group, persistent          2.419 ms    681.7 TFLOPS
+        clusters of 2, 64 rows a group, one a square        3.751 ms    439.7 TFLOPS
+
+time_each_variant
+    ms, average of rounds 3..20, at 2 x 128 x 4
+        producer 24 registers, 0 in flight, promotion 0      2.262 ms    729.2 TFLOPS
+        producer 24 registers, 1 in flight, promotion 0      2.393 ms    689.2 TFLOPS
+        producer 24 registers, 2 in flight, promotion 0      2.801 ms    588.9 TFLOPS
+        producer 24 registers, 3 in flight, promotion 0      3.853 ms    428.1 TFLOPS
+        producer 32 registers, 0 in flight, promotion 0      2.297 ms    717.9 TFLOPS
+        producer 32 registers, 1 in flight, promotion 0      2.445 ms    674.5 TFLOPS
+        producer 32 registers, 2 in flight, promotion 0      2.864 ms    575.9 TFLOPS
+        producer 32 registers, 3 in flight, promotion 0      3.940 ms    418.6 TFLOPS
+        producer 40 registers, 0 in flight, promotion 0      2.353 ms    700.9 TFLOPS
+        producer 40 registers, 1 in flight, promotion 0      2.468 ms    668.4 TFLOPS
+        producer 40 registers, 2 in flight, promotion 0      2.875 ms    573.6 TFLOPS
+        producer 40 registers, 3 in flight, promotion 0      3.892 ms    423.7 TFLOPS
+        producer 48 registers, 0 in flight, promotion 0      2.315 ms    712.4 TFLOPS
+        producer 48 registers, 1 in flight, promotion 0      2.392 ms    689.6 TFLOPS
+        producer 48 registers, 2 in flight, promotion 0      2.838 ms    581.2 TFLOPS
+        producer 48 registers, 3 in flight, promotion 0      3.896 ms    423.3 TFLOPS
+        producer 56 registers, 0 in flight, promotion 0      2.300 ms    717.0 TFLOPS
+        producer 56 registers, 1 in flight, promotion 0      2.367 ms    696.9 TFLOPS
+        producer 56 registers, 2 in flight, promotion 0      2.819 ms    585.0 TFLOPS
+        producer 56 registers, 3 in flight, promotion 0      3.849 ms    428.5 TFLOPS
+        producer 24 registers, 0 in flight, promotion 0      2.262 ms    729.3 TFLOPS
+        producer 24 registers, 0 in flight, promotion 1      2.442 ms    675.4 TFLOPS
+        producer 24 registers, 0 in flight, promotion 2      2.421 ms    681.3 TFLOPS
+        producer 24 registers, 0 in flight, promotion 4      2.319 ms    711.3 TFLOPS
+        producer 24 registers, 0 in flight, promotion 8      2.289 ms    720.7 TFLOPS
+    (the promotion changes the bits a little: every 4 steps was as accurate as every step on an H100 NVL; 0, never,
+     keeps the whole sum in the tensor cores, less accurate over a long sum)
+
+    for cuda/kernels/8bit/prod/head_8bit.cuh:
+#define HEAD_8BIT_ROW_GROUPS 2
+#define HEAD_8BIT_COLUMNS 128
+#define HEAD_8BIT_STAGES 4
+#define HEAD_8BIT_BLOCK_ROWS_PER_GROUP 16
+#define HEAD_8BIT_CLUSTER 1
+#define HEAD_8BIT_BLOCKS 0
+#define HEAD_8BIT_PRODUCER_REGISTERS 24
+#define HEAD_8BIT_IN_FLIGHT 0
+#define HEAD_8BIT_PROMOTION_STEPS 0
+    (part 4's at this file's square: if parts 2 and 3 changed it, update the defines and run again; the promotion
+     changes the bits: take a faster one only if the tests stay within their tolerances)
+
+all tunes done

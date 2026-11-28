@@ -1,0 +1,136 @@
+log: cuda/tests/results/H200/mlp_up_8bit_2026-11-28_150030.txt
+GPU: NVIDIA H200   compute 9.0   132 SMs   150.1 GB   peak memory bandwidth 4814 GB/s   peak bfloat16 1071 TFLOPS   CUDA 13.4
+
+
+time_against_cublas
+    mlp up: output {16384, 6144}, a sum of 1536: 309.2 GFLOP
+    average of steps 3..20:                      ms     TFLOPS   of FP8 peak
+        mine, rounding included                        0.410      755.1     35.3%
+        PyTorch FP8 (its rounding + cuBLASLt + GELU)     0.772      400.8     18.7%
+        mine, the product alone                        0.342      903.6     42.2%
+        cuBLASLt FP8, the product alone                0.367      842.4     39.3%
+    PyTorch's FP8 takes 1.88x as long as mine; cuBLASLt's product alone 1.07x as long as mine alone
+
+time_each_square
+    ms, average of rounds 3..20; warpgroups x columns x sets of tiles
+        1 x 256 x 1      0.877 ms    352.7 TFLOPS
+        1 x 256 x 2      0.750 ms    412.3 TFLOPS
+        1 x 256 x 3      0.572 ms    541.1 TFLOPS
+        1 x 256 x 4      0.506 ms    610.6 TFLOPS
+        2 x 256 x 1      0.579 ms    534.1 TFLOPS
+        2 x 256 x 2      0.474 ms    652.2 TFLOPS
+        2 x 256 x 3      0.367 ms    843.2 TFLOPS
+        1 x  64 x 1      0.686 ms    450.9 TFLOPS
+        1 x  64 x 2      0.687 ms    449.9 TFLOPS
+        1 x  64 x 3      0.570 ms    542.4 TFLOPS
+        1 x  64 x 4      0.552 ms    560.6 TFLOPS
+        1 x 128 x 1      1.088 ms    284.2 TFLOPS
+        1 x 128 x 2      1.021 ms    302.8 TFLOPS
+        1 x 128 x 3      0.713 ms    433.5 TFLOPS
+        1 x 128 x 4      0.571 ms    541.2 TFLOPS
+        2 x  64 x 1      0.631 ms    490.0 TFLOPS
+        2 x  64 x 2      0.643 ms    480.9 TFLOPS
+        2 x  64 x 3      0.538 ms    575.3 TFLOPS
+        2 x  64 x 4      0.604 ms    511.8 TFLOPS
+        2 x 128 x 1      0.746 ms    414.5 TFLOPS
+        2 x 128 x 2      0.674 ms    458.9 TFLOPS
+        2 x 128 x 3      0.488 ms    633.7 TFLOPS
+        2 x 128 x 4      0.410 ms    754.9 TFLOPS
+    fastest: 2 x 256 x 3
+
+time_each_choice
+    ms, average of rounds 3..20, at 2 x 256 x 3
+        clusters of 1,  1 rows a group, persistent          0.357 ms    865.0 TFLOPS
+        clusters of 1,  1 rows a group, one a square        0.424 ms    729.0 TFLOPS
+        clusters of 1,  4 rows a group, persistent          0.367 ms    841.7 TFLOPS
+        clusters of 1,  4 rows a group, one a square        0.422 ms    732.0 TFLOPS
+        clusters of 1, 16 rows a group, persistent          0.385 ms    803.4 TFLOPS
+        clusters of 1, 16 rows a group, one a square        0.431 ms    717.5 TFLOPS
+        clusters of 1, 64 rows a group, persistent          0.386 ms    800.1 TFLOPS
+        clusters of 1, 64 rows a group, one a square        0.423 ms    731.0 TFLOPS
+        clusters of 2,  1 rows a group, persistent          0.369 ms    838.9 TFLOPS
+        clusters of 2,  1 rows a group, one a square        0.445 ms    695.2 TFLOPS
+        clusters of 2,  4 rows a group, persistent          0.394 ms    783.9 TFLOPS
+        clusters of 2,  4 rows a group, one a square        0.463 ms    668.2 TFLOPS
+        clusters of 2, 16 rows a group, persistent          0.388 ms    796.7 TFLOPS
+        clusters of 2, 16 rows a group, one a square        0.446 ms    693.8 TFLOPS
+        clusters of 2, 64 rows a group, persistent          0.418 ms    739.4 TFLOPS
+        clusters of 2, 64 rows a group, one a square        0.480 ms    644.2 TFLOPS
+
+time_pingpong_against_this_files_setting
+    ms, average of rounds 3..20
+        this file's setting  2 x 256 x 4,  4 rows a group      0.343 ms    902.7 TFLOPS
+        cooperative          2 x 256 x 3,  1 rows a group      0.357 ms    866.2 TFLOPS
+        ping-pong            2 x 128 x 2,  1 rows a group      0.758 ms    408.2 TFLOPS
+        ping-pong            2 x 128 x 2,  4 rows a group      0.886 ms    349.1 TFLOPS
+        ping-pong            2 x 128 x 2, 16 rows a group      0.869 ms    355.8 TFLOPS
+        ping-pong            2 x 128 x 3,  1 rows a group      0.499 ms    619.4 TFLOPS
+        ping-pong            2 x 128 x 3,  4 rows a group      0.562 ms    550.6 TFLOPS
+        ping-pong            2 x 128 x 3, 16 rows a group      0.547 ms    565.2 TFLOPS
+        ping-pong            2 x 128 x 4,  1 rows a group      0.433 ms    714.0 TFLOPS
+        ping-pong            2 x 128 x 4,  4 rows a group      0.451 ms    685.3 TFLOPS
+        ping-pong            2 x 128 x 4, 16 rows a group      0.450 ms    687.9 TFLOPS
+        ping-pong            2 x 256 x 2,  1 rows a group      0.487 ms    635.5 TFLOPS
+        ping-pong            2 x 256 x 2,  4 rows a group      0.570 ms    542.6 TFLOPS
+        ping-pong            2 x 256 x 2, 16 rows a group      0.559 ms    553.3 TFLOPS
+        ping-pong            2 x 256 x 3,  1 rows a group      0.364 ms    849.6 TFLOPS
+        ping-pong            2 x 256 x 3,  4 rows a group      0.381 ms    810.7 TFLOPS
+        ping-pong            2 x 256 x 3, 16 rows a group      0.371 ms    834.2 TFLOPS
+        ping-pong            2 x 256 x 4,  1 rows a group      0.346 ms    893.4 TFLOPS
+        ping-pong            2 x 256 x 4,  4 rows a group      0.342 ms    904.7 TFLOPS
+        ping-pong            2 x 256 x 4, 16 rows a group      0.339 ms    912.5 TFLOPS
+    fastest: ping-pong 2 x 256 x 4, 16 rows a group: 0.339 ms, this file's setting 1.01x as long
+
+time_gelu_8bit_against_bf16_and_rounding
+    ms, average of rounds 3..20, at this file's setting
+        bfloat16 gelu_output            0.343 ms
+          + round_8bit_per_tensor       0.508 ms
+        the rounding pass alone         0.167 ms
+        mlp_up_8bit_gelu_8bit           0.392 ms
+    gelu_output in 8 bits: 0.392 ms against 0.508 (1.30x); the backward's turned rounding of it, gone too, is not timed here
+
+time_each_variant
+    ms, average of rounds 3..20, at 2 x 256 x 4
+        producer 24 registers, 0 in flight, promotion 0      0.358 ms    863.2 TFLOPS
+        producer 24 registers, 1 in flight, promotion 0      0.354 ms    872.4 TFLOPS
+        producer 24 registers, 2 in flight, promotion 0      0.401 ms    770.5 TFLOPS
+        producer 24 registers, 3 in flight, promotion 0      0.551 ms    561.1 TFLOPS
+        producer 32 registers, 0 in flight, promotion 0      0.361 ms    855.5 TFLOPS
+        producer 32 registers, 1 in flight, promotion 0      0.353 ms    876.9 TFLOPS
+        producer 32 registers, 2 in flight, promotion 0      0.396 ms    780.7 TFLOPS
+        producer 32 registers, 3 in flight, promotion 0      0.557 ms    554.8 TFLOPS
+        producer 40 registers, 0 in flight, promotion 0      0.362 ms    854.3 TFLOPS
+        producer 40 registers, 1 in flight, promotion 0      0.354 ms    874.6 TFLOPS
+        producer 40 registers, 2 in flight, promotion 0      0.397 ms    779.5 TFLOPS
+        producer 40 registers, 3 in flight, promotion 0      0.557 ms    555.3 TFLOPS
+        producer 48 registers, 0 in flight, promotion 0      0.360 ms    858.2 TFLOPS
+        producer 48 registers, 1 in flight, promotion 0      0.354 ms    872.3 TFLOPS
+        producer 48 registers, 2 in flight, promotion 0      0.392 ms    789.2 TFLOPS
+        producer 48 registers, 3 in flight, promotion 0      0.556 ms    555.8 TFLOPS
+        producer 56 registers, 0 in flight, promotion 0      0.361 ms    857.5 TFLOPS
+        producer 56 registers, 1 in flight, promotion 0      0.355 ms    871.6 TFLOPS
+        producer 56 registers, 2 in flight, promotion 0      0.393 ms    786.7 TFLOPS
+        producer 56 registers, 3 in flight, promotion 0      0.557 ms    555.5 TFLOPS
+        producer 48 registers, 1 in flight, promotion 0      0.359 ms    861.3 TFLOPS
+        producer 48 registers, 1 in flight, promotion 1      0.556 ms    555.9 TFLOPS
+        producer 48 registers, 1 in flight, promotion 2      0.529 ms    585.0 TFLOPS
+        producer 48 registers, 1 in flight, promotion 4      0.519 ms    596.0 TFLOPS
+        producer 48 registers, 1 in flight, promotion 8      0.518 ms    596.5 TFLOPS
+    (the promotion changes the bits a little: every 4 steps was as accurate as every step on an H100 NVL; 0, never,
+     keeps the whole sum in the tensor cores, less accurate over a long sum)
+
+    for cuda/kernels/8bit/prod/mlp_up_8bit.cuh:
+#define MLP_UP_8BIT_ROW_GROUPS 2
+#define MLP_UP_8BIT_COLUMNS 256
+#define MLP_UP_8BIT_STAGES 4
+#define MLP_UP_8BIT_BLOCK_ROWS_PER_GROUP 16
+#define MLP_UP_8BIT_CLUSTER 1
+#define MLP_UP_8BIT_BLOCKS 0
+#define MLP_UP_8BIT_PRODUCER_REGISTERS 32
+#define MLP_UP_8BIT_IN_FLIGHT 1
+#define MLP_UP_8BIT_PROMOTION_STEPS 0
+#define MLP_UP_8BIT_PINGPONG 1
+    (part 4's at this file's square: if parts 2 and 3 changed it, update the defines and run again; the promotion
+     changes the bits: take a faster one only if the tests stay within their tolerances)
+
+all tunes done
