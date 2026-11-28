@@ -15,7 +15,7 @@ static const double TOLERANCE = 1e-5; // largest difference from PyTorch, as a f
 
 #define GPT2_BATCH_SIZE 4             // the micro-batch the tunes time
 #define GPT2_NUM_HEADS 12             // GPT-2 small's heads
-#define GPT2_HEAD_SIZE ATTENTION_FLASH_HEAD_SIZE           // and their columns: 64
+#define GPT2_HEAD_SIZE ATTENTION_FLASH_SMALL_HEAD_SIZE     // and their columns: 64
 #define GPT2_SEQ_LEN 1024             // its tokens per row
 #define GPT2_EMBED_DIM (GPT2_NUM_HEADS * GPT2_HEAD_SIZE)   // 768
 #define MEGA 1e6                      // bytes in an MB
@@ -68,10 +68,10 @@ struct FlashTensors
     Tensor qkv_grad_tensor;
     Tensor row_dot_tensor;
 
-    /// Makes them for batch_size x num_heads heads of seq_len tokens of ATTENTION_FLASH_HEAD_SIZE columns.
+    /// Makes them for batch_size x num_heads heads of seq_len tokens of GPT2_HEAD_SIZE columns.
     FlashTensors(size_t batch_size_val, size_t num_heads_val, size_t seq_len_val)
     {
-        size_t embed_dim_val = num_heads_val * ATTENTION_FLASH_HEAD_SIZE;
+        size_t embed_dim_val = num_heads_val * GPT2_HEAD_SIZE;
         qkv_tensor = Tensor::zeros({batch_size_val, seq_len_val, 3 * embed_dim_val});
         output_tensor = Tensor::zeros({batch_size_val, seq_len_val, embed_dim_val});
         logsumexp_tensor = Tensor::zeros({batch_size_val, num_heads_val, seq_len_val});
@@ -189,7 +189,7 @@ static void time_row_dot_kernel_with_other_block_and_thread_counts(void)
     auto row_dot_val = [&] {
         attention_flash_row_dot_kernel<<<blocks_val, threads_val>>>(
             tensors_val.row_dot_tensor.data(), tensors_val.output_grad_tensor.data(), tensors_val.output_tensor.data(),
-            GPT2_NUM_HEADS, GPT2_SEQ_LEN, rows_val);
+            GPT2_NUM_HEADS, GPT2_SEQ_LEN, GPT2_HEAD_SIZE, rows_val);
         cudaCheck(cudaGetLastError());
     };
     warm_up_gpu(row_dot_val);

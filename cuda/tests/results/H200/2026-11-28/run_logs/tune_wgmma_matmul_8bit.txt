@@ -1,0 +1,87 @@
+log: cuda/tests/results/H200/wgmma_matmul_8bit_2026-11-28_115254.txt
+GPU: NVIDIA H200   compute 9.0   132 SMs   150.1 GB   peak memory bandwidth 4814 GB/s   peak bfloat16 1071 TFLOPS   CUDA 13.4
+
+
+time_20_products_of_one_shape
+    qkv: left {4096, 768}, right {2304, 768}: 14.5 GFLOP
+    average of steps 3..20:                ms     TFLOPS   of bf16 peak
+        rounding left                      0.011
+        rounding right                     0.008
+        mine (E4M3)                        0.041      357.4     33.4%
+        wgmma_matmul_bf16 (bf16)           0.051      282.0     26.3%
+        mma_matmul_8bit (E4M3, mma)        0.090      161.9     15.1%
+        PyTorch (cuBLAS, bf16)             0.036      402.6     37.6%
+    PyTorch takes 0.89x as long as mine; with right rounded once and left each time, mine and the rounding of left take 0.051 ms
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00314383   ok  (line 157)
+    attention output: left {4096, 768}, right {768, 768}: 4.8 GFLOP
+    average of steps 3..20:                ms     TFLOPS   of bf16 peak
+        rounding left                      0.010
+        rounding right                     0.005
+        mine (E4M3)                        0.018      264.8     24.7%
+        wgmma_matmul_bf16 (bf16)           0.021      226.4     21.2%
+        mma_matmul_8bit (E4M3, mma)        0.038      128.2     12.0%
+        PyTorch (cuBLAS, bf16)             0.021      224.9     21.0%
+    PyTorch takes 1.18x as long as mine; with right rounded once and left each time, mine and the rounding of left take 0.028 ms
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00308212   ok  (line 157)
+    mlp up: left {4096, 768}, right {3072, 768}: 19.3 GFLOP
+    average of steps 3..20:                ms     TFLOPS   of bf16 peak
+        rounding left                      0.011
+        rounding right                     0.009
+        mine (E4M3)                        0.051      381.2     35.6%
+        wgmma_matmul_bf16 (bf16)           0.065      298.1     27.8%
+        mma_matmul_8bit (E4M3, mma)        0.107      181.3     16.9%
+        PyTorch (cuBLAS, bf16)             0.043      448.4     41.9%
+    PyTorch takes 0.85x as long as mine; with right rounded once and left each time, mine and the rounding of left take 0.062 ms
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00325899   ok  (line 157)
+    mlp down: left {4096, 3072}, right {768, 3072}: 19.3 GFLOP
+    average of steps 3..20:                ms     TFLOPS   of bf16 peak
+        rounding left                      0.017
+        rounding right                     0.007
+        mine (E4M3)                        0.039      492.4     46.0%
+        wgmma_matmul_bf16 (bf16)           0.070      274.2     25.6%
+        mma_matmul_8bit (E4M3, mma)        0.111      174.2     16.3%
+        PyTorch (cuBLAS, bf16)             0.039      495.8     46.3%
+    PyTorch takes 0.99x as long as mine; with right rounded once and left each time, mine and the rounding of left take 0.056 ms
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00342109   ok  (line 157)
+    head: left {4096, 768}, right {50304, 768}: 316.5 GFLOP
+    average of steps 3..20:                ms     TFLOPS   of bf16 peak
+        rounding left                      0.012
+        rounding right                     0.076
+        mine (E4M3)                        0.817      387.6     36.2%
+        wgmma_matmul_bf16 (bf16)           0.871      363.5     34.0%
+        mma_matmul_8bit (E4M3, mma)        1.628      194.4     18.2%
+        PyTorch (cuBLAS, bf16)             0.452      699.5     65.3%
+    PyTorch takes 0.55x as long as mine; with right rounded once and left each time, mine and the rounding of left take 0.828 ms
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.0036074   ok  (line 157)
+    worklog 4096^3: left {4096, 4096}, right {4096, 4096}: 137.4 GFLOP
+    average of steps 3..20:                ms     TFLOPS   of bf16 peak
+        rounding left                      0.019
+        rounding right                     0.020
+        mine (E4M3)                        0.228      601.9     56.2%
+        wgmma_matmul_bf16 (bf16)           0.522      263.4     24.6%
+        mma_matmul_8bit (E4M3, mma)        0.551      249.3     23.3%
+        PyTorch (cuBLAS, bf16)             0.192      716.9     67.0%
+    PyTorch takes 0.84x as long as mine; with right rounded once and left each time, mine and the rounding of left take 0.248 ms
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00302476   ok  (line 157)
+
+time_each_promotion_of_one_shape
+    head input_grad: left {4096, 50304}, right {768, 50304}: 393 steps of 128 values of k
+    promotion steps        ms   largest difference from PyTorch on the copies
+                  0     0.517   0.01559   past the tolerance
+                  1     0.541   0.00303
+                  2     0.537   0.00303
+                  4     0.534   0.00303   <- the default
+                  8     0.535   0.00327
+                 16     0.532   0.00327
+    fastest within 1e-02: promotion every 16 steps, 0.532 ms
+    mlp up weight_grad, 64 rows of 1024 tokens: left {3072, 65536}, right {768, 65536}: 512 steps of 128 values of k
+    promotion steps        ms   largest difference from PyTorch on the copies
+                  0     0.558   0.01992   past the tolerance
+                  1     0.584   0.00293
+                  2     0.571   0.00293
+                  4     0.567   0.00293   <- the default
+                  8     0.564   0.00324
+                 16     0.564   0.00324
+    fastest within 1e-02: promotion every 8 steps, 0.564 ms
+
+all tunes done

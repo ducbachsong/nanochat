@@ -1,0 +1,34 @@
+log: cuda/tests/results/H200/layer_norm_8bit_2026-11-28_115246.txt
+GPU: NVIDIA H200   compute 9.0   132 SMs   150.1 GB   peak memory bandwidth 4814 GB/s   peak bfloat16 1071 TFLOPS   CUDA 13.4
+
+
+time_8bit_forward_against_bf16_and_roundings
+    this GPU's peak 4814 GB/s; both copies round_8bit_per_tensor's bits: yes
+    run                               MB        ms     GB/s    MBU
+    layer_norm_8bit_forward           100.8    0.0786     1283    27%
+    layer_norm_bf16_forward           100.8    0.0340     2965    62%
+    forward's rounding (rows)          75.5    0.0359     2104    44%
+    backward's rounding (turned)       75.5    0.0450     1678    35%
+    both copies:   in one kernel 0.0786 ms   LayerNorm then two roundings 0.1149 ms (1.46x)   over 49 LayerNorms: 1.780 ms saved
+    kept for the backward, a LayerNorm: 50.3 MB bfloat16 before, 25.2 MB the turned copy now; over 49: 1.23 GB less
+    input: same_val                             expected: true   actual: true   ok  (line 188)
+
+time_each_tile_and_block_size
+    100.8 MB asked for; this GPU's peak 4814 GB/s
+    tile rows   threads   blocks        ms     GB/s    MBU   same result
+           16        64     1024    0.0981     1027    21%   yes        
+           16       128     1024    0.0775     1300    27%   yes        
+           16       256     1024    0.0692     1456    30%   yes        
+           16       512     1024    0.0638     1581    33%   yes        
+           32        64      512    0.1285      784    16%   yes        
+           32       128      512    0.1027      982    20%   yes        
+           32       256      512    0.0821     1227    25%   yes           <- this file's
+           32       512      512    0.0732     1378    29%   yes        
+           64        64      256    0.1803      559    12%   yes        
+           64       128      256    0.1302      774    16%   yes        
+           64       256      256    0.1033      976    20%   yes        
+           64       512      256    0.0888     1136    24%   yes        
+    fastest: tile 16 rows, 512 threads, 0.0638 ms
+    input: settings_with_the_same_result_val    expected: 12   actual: 12   ok  (line 282)
+
+all tunes done

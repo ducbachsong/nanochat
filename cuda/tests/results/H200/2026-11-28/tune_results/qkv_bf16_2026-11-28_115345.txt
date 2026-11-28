@@ -1,0 +1,110 @@
+log: cuda/tests/results/H200/qkv_bf16_2026-11-28_115345.txt
+GPU: NVIDIA H200   compute 9.0   132 SMs   150.1 GB   peak memory bandwidth 4814 GB/s   peak bfloat16 1071 TFLOPS   CUDA 13.4
+
+
+time_against_cublas
+    qkv: output {16384, 4608}, a sum of 1536: 231.9 GFLOP
+    average of steps 3..20:            ms     TFLOPS   of bf16 peak
+        mine (this file's setting)     0.348      666.4     62.3%
+        PyTorch (cuBLAS)               0.319      727.6     68.0%
+    cuBLAS takes 0.92x as long as mine
+
+time_each_square
+    ms, average of rounds 3..20; warpgroups x columns x sets of tiles
+        1 x  64 x 1      0.896 ms    258.8 TFLOPS
+        1 x  64 x 2      0.877 ms    264.5 TFLOPS
+        1 x  64 x 3      0.631 ms    367.7 TFLOPS
+        1 x  64 x 4      0.580 ms    399.6 TFLOPS
+        1 x 128 x 1      0.781 ms    297.1 TFLOPS
+        1 x 128 x 2      0.742 ms    312.8 TFLOPS
+        1 x 128 x 3      0.469 ms    494.3 TFLOPS
+        1 x 128 x 4      0.546 ms    425.1 TFLOPS
+        1 x 256 x 1      0.910 ms    254.8 TFLOPS
+        1 x 256 x 2      0.741 ms    313.0 TFLOPS
+        1 x 256 x 3      0.464 ms    499.6 TFLOPS
+        1 x 256 x 4      0.370 ms    627.6 TFLOPS
+        2 x  64 x 1      0.847 ms    273.8 TFLOPS
+        2 x  64 x 2      0.841 ms    275.7 TFLOPS
+        2 x  64 x 3      0.590 ms    393.3 TFLOPS
+        2 x  64 x 4      0.652 ms    355.6 TFLOPS
+        2 x 128 x 1      0.906 ms    255.9 TFLOPS
+        2 x 128 x 2      0.776 ms    298.8 TFLOPS
+        2 x 128 x 3      0.510 ms    454.4 TFLOPS
+        2 x 128 x 4      0.386 ms    601.6 TFLOPS
+        2 x 256 x 1      0.657 ms    352.9 TFLOPS
+        2 x 256 x 2      0.476 ms    487.6 TFLOPS
+        2 x 256 x 3      0.350 ms    662.6 TFLOPS   (this file's)
+    fastest: 2 x 256 x 3
+
+time_pingpong_against_this_files_setting
+    ms, average of rounds 3..20
+        this file's setting  2 x 256 x 3,  4 rows a group      0.349 ms    664.0 TFLOPS
+        ping-pong            2 x 128 x 2,  1 rows a group      1.018 ms    227.9 TFLOPS
+        ping-pong            2 x 128 x 2,  4 rows a group      1.143 ms    203.0 TFLOPS
+        ping-pong            2 x 128 x 2, 16 rows a group      1.003 ms    231.3 TFLOPS
+        ping-pong            2 x 128 x 3,  1 rows a group      0.655 ms    354.1 TFLOPS
+        ping-pong            2 x 128 x 3,  4 rows a group      0.666 ms    348.4 TFLOPS
+        ping-pong            2 x 128 x 3, 16 rows a group      0.621 ms    373.3 TFLOPS
+        ping-pong            2 x 128 x 4,  1 rows a group      0.562 ms    412.3 TFLOPS
+        ping-pong            2 x 128 x 4,  4 rows a group      0.516 ms    449.0 TFLOPS
+        ping-pong            2 x 128 x 4, 16 rows a group      0.461 ms    503.1 TFLOPS
+        ping-pong            2 x 256 x 2,  1 rows a group      0.647 ms    358.5 TFLOPS
+        ping-pong            2 x 256 x 2,  4 rows a group      0.685 ms    338.8 TFLOPS
+        ping-pong            2 x 256 x 2, 16 rows a group      0.633 ms    366.2 TFLOPS
+        ping-pong            2 x 256 x 3,  1 rows a group      0.483 ms    479.9 TFLOPS
+        ping-pong            2 x 256 x 3,  4 rows a group      0.426 ms    544.2 TFLOPS
+        ping-pong            2 x 256 x 3, 16 rows a group      0.409 ms    566.4 TFLOPS
+        ping-pong            2 x 256 x 4,  1 rows a group      0.481 ms    482.6 TFLOPS
+        ping-pong            2 x 256 x 4,  4 rows a group      0.369 ms    628.1 TFLOPS
+        ping-pong            2 x 256 x 4, 16 rows a group      0.343 ms    675.5 TFLOPS
+    fastest: ping-pong 2 x 256 x 4, 16 rows a group: 0.343 ms, this file's setting 1.02x as long
+
+time_each_choice
+    ms, average of rounds 3..20, at 2 x 256 x 3
+        clusters of 1,  1 rows a group, persistent          0.360 ms    643.8 TFLOPS
+        clusters of 1,  1 rows a group, one a square        0.407 ms    569.7 TFLOPS
+        clusters of 1,  4 rows a group, persistent          0.361 ms    643.3 TFLOPS
+        clusters of 1,  4 rows a group, one a square        0.408 ms    568.6 TFLOPS
+        clusters of 1, 16 rows a group, persistent          0.372 ms    623.7 TFLOPS
+        clusters of 1, 16 rows a group, one a square        0.412 ms    562.5 TFLOPS
+        clusters of 1, 64 rows a group, persistent          0.385 ms    602.9 TFLOPS
+        clusters of 1, 64 rows a group, one a square        0.423 ms    548.3 TFLOPS
+        clusters of 2,  1 rows a group, persistent          0.368 ms    630.9 TFLOPS
+        clusters of 2,  1 rows a group, one a square        0.433 ms    535.3 TFLOPS
+        clusters of 2,  4 rows a group, persistent          0.380 ms    609.8 TFLOPS
+        clusters of 2,  4 rows a group, one a square        0.439 ms    528.4 TFLOPS
+        clusters of 2, 16 rows a group, persistent          0.384 ms    604.1 TFLOPS
+        clusters of 2, 16 rows a group, one a square        0.439 ms    527.7 TFLOPS
+        clusters of 2, 64 rows a group, persistent          0.490 ms    473.0 TFLOPS
+        clusters of 2, 64 rows a group, one a square        0.533 ms    434.9 TFLOPS
+
+time_each_variant
+    ms, average of rounds 3..20, at 2 x 256 x 3
+        producer 24 registers, 0 steps in flight      0.359 ms    645.4 TFLOPS
+        producer 24 registers, 1 steps in flight      0.378 ms    614.3 TFLOPS
+        producer 24 registers, 2 steps in flight      0.537 ms    431.6 TFLOPS
+        producer 32 registers, 0 steps in flight      0.359 ms    646.4 TFLOPS
+        producer 32 registers, 1 steps in flight      0.377 ms    614.5 TFLOPS
+        producer 32 registers, 2 steps in flight      0.539 ms    430.3 TFLOPS
+        producer 40 registers, 0 steps in flight      0.359 ms    646.1 TFLOPS
+        producer 40 registers, 1 steps in flight      0.378 ms    614.2 TFLOPS
+        producer 40 registers, 2 steps in flight      0.537 ms    432.0 TFLOPS
+        producer 48 registers, 0 steps in flight      0.359 ms    646.5 TFLOPS
+        producer 48 registers, 1 steps in flight      0.378 ms    614.0 TFLOPS
+        producer 48 registers, 2 steps in flight      0.538 ms    431.1 TFLOPS
+        producer 56 registers, 0 steps in flight      0.358 ms    647.2 TFLOPS
+        producer 56 registers, 1 steps in flight      0.377 ms    615.9 TFLOPS
+        producer 56 registers, 2 steps in flight      0.537 ms    431.6 TFLOPS
+
+    for cuda/kernels/bf16/prod/qkv_bf16.cuh:
+#define QKV_BF16_ROW_GROUPS 2
+#define QKV_BF16_COLUMNS 256
+#define QKV_BF16_STAGES 3
+#define QKV_BF16_BLOCK_ROWS_PER_GROUP 1
+#define QKV_BF16_CLUSTER 1
+#define QKV_BF16_BLOCKS 0
+#define QKV_BF16_PRODUCER_REGISTERS 56
+#define QKV_BF16_IN_FLIGHT 0
+    (part 4's at this file's square: if parts 2 and 3 changed it, update the defines and run again)
+
+all tunes done

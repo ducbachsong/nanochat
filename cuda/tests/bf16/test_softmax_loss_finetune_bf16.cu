@@ -1,4 +1,4 @@
-// test_softmax_loss_finetune_bf16.cu — tests for cuda/kernels/finetune/softmax_loss_finetune_bf16.cuh
+// test_softmax_loss_finetune_bf16.cu — tests for cuda/kernels/bf16/softmax_loss_finetune_bf16.cuh
 // (softmax_loss_finetune_bf16_forward, _backward, _forward_backward): the softmax, the cross-entropy loss and its
 // gradient over bfloat16 logits, rows with target SOFTMAX_LOSS_FINETUNE_BF16_IGNORE_TARGET (-1) left out. Every check
 // prints its test case, input, expected and actual value, and ok; the first FAIL stops the program.
@@ -16,7 +16,7 @@
 #include <torch/types.h>              // torch::cross_entropy_loss, torch::randn, backward(); before any CUDA header
 #include <torch/utils.h>              // torch::manual_seed
 #include "../common/test_helpers.h"             // ASSERT_EQ, ASSERT_NEAR
-#include "../../kernels/finetune/softmax_loss_finetune_bf16.cuh"
+#include "../../kernels/bf16/softmax_loss_finetune_bf16.cuh"
 
 // Against PyTorch in float on the same bfloat16 logits: the loss, row max and row sum are float on both sides, each
 // exp one ex2.approx (about 2 ulp) here; the largest difference as a fraction of the largest value.

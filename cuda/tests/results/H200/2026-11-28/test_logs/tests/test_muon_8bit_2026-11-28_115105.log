@@ -1,0 +1,5 @@
+log: logs/tests/test_muon_8bit_2026-11-28_115105.log
+
+newton_schulz_matches_pytorch
+    input: values_of(direction)                 expected: {-0.0566406, 0.0229492, 0.00830078, -0.012207, 0.019043, -0.0119019, 0.0439453, -0.0332031, 0.0957031, 0.0300293, 0.0256348, 0.0155029, -0.0429688, 0.0522461, 0.0898438, -0.0512695, ... (49152 values)}   actual: {-0.0566406, 0.0247803, 0.00836182, -0.0114136, 0.0197754, -0.0109863, 0.0441895, -0.0319824, 0.0976562, 0.0310059, 0.0262451, 0.0163574, -0.0424805, 0.0510254, 0.0898438, -0.0500488, ... (49152 values)}   difference: 0.0510204 (at most 0.05)   FAIL  (line 142)
+test_muon_8bit: cuda/tests/8bit/optimizer/../../common/test_helpers.h:208: void check_lists(const char*, const char*, const std::vector<float, std::allocator<float> >&, const std::vector<float, std::allocator<float> >&, double, bool, int): Assertion `passed_val && "the values are printed above"' failed.

@@ -1,0 +1,556 @@
+log: logs/tests/test_mlp_up_8bit_2026-11-28_115114.log
+
+matches_pytorch_on_gpt2_size
+    rows 4096, columns 3072, sum_length 768
+
+matches_pytorch_on_the_rounded_values
+    input: relative_difference_on_gpu(outputs_val.output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00390826   ok  (line 261)
+    input: relative_difference_on_gpu(outputs_val.gelu_output_tensor, torch::gelu(expected_tensor, "tanh")) expected: 0 +/- 0.01   actual: 0.0036169   ok  (line 262)
+
+matches_pytorch_with_sizes_no_tile_divides
+    rows 208, columns 272, sum_length 1040
+
+matches_pytorch_on_the_rounded_values
+    input: relative_difference_on_gpu(outputs_val.output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00276501   ok  (line 261)
+    input: relative_difference_on_gpu(outputs_val.gelu_output_tensor, torch::gelu(expected_tensor, "tanh")) expected: 0 +/- 0.01   actual: 0.0027655   ok  (line 262)
+
+matches_pytorch_on_the_bfloat16_values
+    input: relative_difference_on_gpu(outputs_val.output_tensor, pytorch_on_bf16(operands_val)) expected: 0 +/- 0.1   actual: 0.0377995   ok  (line 287)
+
+matches_pytorch_and_the_general_kernel_with_no_bias
+    input: relative_difference_on_gpu(mine_val.output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00249453   ok  (line 304)
+    input: relative_difference_on_gpu(mine_val.gelu_output_tensor, torch::gelu(expected_tensor, "tanh")) expected: 0 +/- 0.01   actual: 0.00270951   ok  (line 305)
+    input: same_output_and_gelu_near(mine_val, reference_val) expected: true   actual: true   ok  (line 306)
+
+every_promotion_gives_wgmma_matmul_8bits_bits
+    rows 4096, columns 3072, sum_length 768, promotion every 0 steps:
+    input: same_output_and_gelu_near(mine_val, reference_val) expected: true   actual: true   ok  (line 346)
+    rows 4096, columns 3072, sum_length 768, promotion every 1 steps:
+    input: same_output_and_gelu_near(mine_val, reference_val) expected: true   actual: true   ok  (line 346)
+    rows 4096, columns 3072, sum_length 768, promotion every 2 steps:
+    input: same_output_and_gelu_near(mine_val, reference_val) expected: true   actual: true   ok  (line 346)
+    rows 4096, columns 3072, sum_length 768, promotion every 4 steps:
+    input: same_output_and_gelu_near(mine_val, reference_val) expected: true   actual: true   ok  (line 346)
+    rows 4096, columns 3072, sum_length 768, promotion every 8 steps:
+    input: same_output_and_gelu_near(mine_val, reference_val) expected: true   actual: true   ok  (line 346)
+    rows 208, columns 272, sum_length 1040, promotion every 0 steps:
+    input: same_output_and_gelu_near(mine_val, reference_val) expected: true   actual: true   ok  (line 346)
+    rows 208, columns 272, sum_length 1040, promotion every 1 steps:
+    input: same_output_and_gelu_near(mine_val, reference_val) expected: true   actual: true   ok  (line 346)
+    rows 208, columns 272, sum_length 1040, promotion every 2 steps:
+    input: same_output_and_gelu_near(mine_val, reference_val) expected: true   actual: true   ok  (line 346)
+    rows 208, columns 272, sum_length 1040, promotion every 4 steps:
+    input: same_output_and_gelu_near(mine_val, reference_val) expected: true   actual: true   ok  (line 346)
+    rows 208, columns 272, sum_length 1040, promotion every 8 steps:
+    input: same_output_and_gelu_near(mine_val, reference_val) expected: true   actual: true   ok  (line 346)
+
+every_square_gives_the_default_bits
+    1 warpgroups x 256 columns x 1 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    1 warpgroups x 256 columns x 2 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    1 warpgroups x 256 columns x 3 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    1 warpgroups x 256 columns x 4 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    2 warpgroups x 256 columns x 1 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    2 warpgroups x 256 columns x 2 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    2 warpgroups x 256 columns x 3 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    1 warpgroups x 64 columns x 1 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    1 warpgroups x 64 columns x 2 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    1 warpgroups x 64 columns x 3 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    1 warpgroups x 64 columns x 4 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    1 warpgroups x 128 columns x 1 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    1 warpgroups x 128 columns x 2 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    1 warpgroups x 128 columns x 3 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    1 warpgroups x 128 columns x 4 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    2 warpgroups x 64 columns x 1 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    2 warpgroups x 64 columns x 2 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    2 warpgroups x 64 columns x 3 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    2 warpgroups x 64 columns x 4 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    2 warpgroups x 128 columns x 1 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    2 warpgroups x 128 columns x 2 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    2 warpgroups x 128 columns x 3 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+    2 warpgroups x 128 columns x 4 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 425)
+
+every_order_block_count_and_cluster_gives_the_default_bits
+    clusters of 1, 1 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 1, 1 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 1, 1 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 1, 1 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 1, 4 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 1, 4 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 1, 4 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 1, 4 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 1, 16 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 1, 16 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 1, 16 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 1, 16 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 1, 64 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 1, 64 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 1, 64 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 1, 64 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 2, 1 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 2, 1 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 2, 1 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 2, 1 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 2, 4 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 2, 4 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 2, 4 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 2, 4 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 2, 16 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 2, 16 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 2, 16 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 2, 16 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 2, 64 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 2, 64 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 2, 64 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+    clusters of 2, 64 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 448)
+
+pingpong_gives_the_default_bits
+    rows 208: ping-pong 2 x 128 x 2 sets, 1 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 2 sets, 1 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 2 sets, 1 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 2 sets, 1 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 2 sets, 4 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 2 sets, 4 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 2 sets, 4 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 2 sets, 4 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 3 sets, 1 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 3 sets, 1 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 3 sets, 1 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 3 sets, 1 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 3 sets, 4 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 3 sets, 4 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 3 sets, 4 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 3 sets, 4 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 4 sets, 1 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 4 sets, 1 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 4 sets, 1 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 4 sets, 1 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 4 sets, 4 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 4 sets, 4 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 4 sets, 4 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 128 x 4 sets, 4 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 2 sets, 1 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 2 sets, 1 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 2 sets, 1 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 2 sets, 1 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 2 sets, 4 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 2 sets, 4 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 2 sets, 4 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 2 sets, 4 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 3 sets, 1 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 3 sets, 1 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 3 sets, 1 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 3 sets, 1 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 3 sets, 4 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 3 sets, 4 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 3 sets, 4 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 3 sets, 4 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 4 sets, 1 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 4 sets, 1 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 4 sets, 1 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 4 sets, 1 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 4 sets, 4 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 4 sets, 4 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 4 sets, 4 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 208: ping-pong 2 x 256 x 4 sets, 4 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 128 x 2 sets, 1 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 128 x 2 sets, 1 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 128 x 2 sets, 1 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 128 x 2 sets, 4 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 128 x 2 sets, 4 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 128 x 2 sets, 4 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 128 x 3 sets, 1 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 128 x 3 sets, 1 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 128 x 3 sets, 1 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 128 x 3 sets, 4 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 128 x 3 sets, 4 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 128 x 3 sets, 4 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 128 x 4 sets, 1 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 128 x 4 sets, 1 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 128 x 4 sets, 1 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 128 x 4 sets, 4 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 128 x 4 sets, 4 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 128 x 4 sets, 4 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 256 x 2 sets, 1 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 256 x 2 sets, 1 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 256 x 2 sets, 1 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 256 x 2 sets, 4 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 256 x 2 sets, 4 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 256 x 2 sets, 4 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 256 x 3 sets, 1 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 256 x 3 sets, 1 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 256 x 3 sets, 1 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 256 x 3 sets, 4 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 256 x 3 sets, 4 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 256 x 3 sets, 4 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 256 x 4 sets, 1 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 256 x 4 sets, 1 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 256 x 4 sets, 1 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 256 x 4 sets, 4 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 256 x 4 sets, 4 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+    rows 4096: ping-pong 2 x 256 x 4 sets, 4 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 508)
+
+every_variant_gives_the_default_bits
+    producer 24 registers, 0 steps in flight:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 717)
+    producer 24 registers, 1 steps in flight:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 717)
+    producer 24 registers, 2 steps in flight:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 717)
+    producer 24 registers, 3 steps in flight:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 717)
+    producer 32 registers, 0 steps in flight:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 717)
+    producer 32 registers, 1 steps in flight:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 717)
+    producer 32 registers, 2 steps in flight:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 717)
+    producer 32 registers, 3 steps in flight:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 717)
+    producer 40 registers, 0 steps in flight:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 717)
+    producer 40 registers, 1 steps in flight:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 717)
+    producer 40 registers, 2 steps in flight:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 717)
+    producer 40 registers, 3 steps in flight:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 717)
+    producer 48 registers, 0 steps in flight:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 717)
+    producer 48 registers, 1 steps in flight:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 717)
+    producer 48 registers, 2 steps in flight:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 717)
+    producer 48 registers, 3 steps in flight:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 717)
+    producer 56 registers, 0 steps in flight:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 717)
+    producer 56 registers, 1 steps in flight:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 717)
+    producer 56 registers, 2 steps in flight:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 717)
+    producer 56 registers, 3 steps in flight:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 717)
+
+gelu_8bit_gives_round_8bit_per_tensors_bits
+    rows 4096, columns 3072, sum_length 768:
+    input: torch::equal(pytorch_copy_of(gelu_input_tensor), pytorch_copy_of(outputs_val.output_tensor)) expected: true   actual: true   ok  (line 603)
+    input: same_gelu_8bit_bits(mine_val, reference_val) expected: true   actual: true   ok  (line 604)
+    input: mine_val.history_val.calls_val       expected: 2   actual: 2   ok  (line 605)
+    rows 208, columns 272, sum_length 1040:
+    input: torch::equal(pytorch_copy_of(gelu_input_tensor), pytorch_copy_of(outputs_val.output_tensor)) expected: true   actual: true   ok  (line 603)
+    input: same_gelu_8bit_bits(mine_val, reference_val) expected: true   actual: true   ok  (line 604)
+    input: mine_val.history_val.calls_val       expected: 2   actual: 2   ok  (line 605)
+
+gelu_8bit_at_every_square_gives_the_default_bits
+    cooperative 1 x 128 x 4:
+    input: same_gelu_8bit_bits(copies_val, default_val) expected: true   actual: true   ok  (line 654)
+    cooperative 2 x 128 x 4:
+    input: same_gelu_8bit_bits(copies_val, default_val) expected: true   actual: true   ok  (line 654)
+    ping-pong 2 x 128 x 4:
+    input: same_gelu_8bit_bits(copies_val, default_val) expected: true   actual: true   ok  (line 654)
+    cooperative 2 x 256 x 3:
+    input: same_gelu_8bit_bits(copies_val, default_val) expected: true   actual: true   ok  (line 654)
+    ping-pong 2 x 256 x 4:
+    input: same_gelu_8bit_bits(copies_val, default_val) expected: true   actual: true   ok  (line 654)
+
+every_kernel_fits_its_block
+    mlp_up_8bit_kernel<1 warpgroups, 64 columns, 1 sets, clusters of 1>: 80 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 64 columns, 1 sets, clusters of 2>: 80 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 64 columns, 2 sets, clusters of 1>: 80 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 64 columns, 2 sets, clusters of 2>: 80 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 64 columns, 3 sets, clusters of 1>: 80 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 64 columns, 3 sets, clusters of 2>: 80 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 64 columns, 4 sets, clusters of 1>: 80 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 64 columns, 4 sets, clusters of 2>: 80 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 128 columns, 1 sets, clusters of 1>: 198 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 128 columns, 1 sets, clusters of 2>: 198 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 128 columns, 2 sets, clusters of 1>: 198 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 128 columns, 2 sets, clusters of 2>: 202 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 128 columns, 3 sets, clusters of 1>: 198 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 128 columns, 3 sets, clusters of 2>: 202 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 128 columns, 4 sets, clusters of 1>: 198 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 128 columns, 4 sets, clusters of 2>: 202 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 64 columns, 1 sets, clusters of 1>: 80 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 64 columns, 1 sets, clusters of 2>: 80 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 64 columns, 2 sets, clusters of 1>: 80 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 64 columns, 2 sets, clusters of 2>: 80 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 64 columns, 3 sets, clusters of 1>: 80 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 64 columns, 3 sets, clusters of 2>: 80 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 64 columns, 4 sets, clusters of 1>: 80 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 64 columns, 4 sets, clusters of 2>: 80 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 128 columns, 1 sets, clusters of 1>: 168 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 128 columns, 1 sets, clusters of 2>: 168 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 128 columns, 2 sets, clusters of 1>: 168 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 128 columns, 2 sets, clusters of 2>: 168 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 128 columns, 3 sets, clusters of 1>: 168 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 128 columns, 3 sets, clusters of 2>: 168 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 128 columns, 4 sets, clusters of 1>: 168 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 128 columns, 4 sets, clusters of 2>: 168 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 256 columns, 1 sets, clusters of 1>: 254 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 256 columns, 1 sets, clusters of 2>: 240 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 256 columns, 2 sets, clusters of 1>: 254 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 256 columns, 2 sets, clusters of 2>: 254 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 256 columns, 3 sets, clusters of 1>: 254 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 256 columns, 3 sets, clusters of 2>: 254 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 256 columns, 4 sets, clusters of 1>: 254 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<1 warpgroups, 256 columns, 4 sets, clusters of 2>: 254 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 256 columns, 1 sets, clusters of 1>: 168 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 256 columns, 1 sets, clusters of 2>: 168 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 256 columns, 2 sets, clusters of 1>: 168 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 256 columns, 2 sets, clusters of 2>: 168 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 256 columns, 3 sets, clusters of 1>: 168 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<2 warpgroups, 256 columns, 3 sets, clusters of 2>: 168 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<ping-pong, 128 columns, 4 sets>: 168 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<gelu 8 bits, 2 warpgroups, 128 columns, 4 sets>: 168 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<gelu 8 bits, ping-pong, 128 columns, 4 sets>: 168 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<ping-pong, 256 columns, 3 sets>: 168 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<ping-pong, 256 columns, 4 sets>: 168 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<gelu 8 bits, 2 warpgroups, 256 columns, 3 sets>: 168 registers per thread, largest block 384 threads, 8 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+    mlp_up_8bit_kernel<gelu 8 bits, ping-pong, 256 columns, 4 sets>: 168 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 803)
+    input: attributes_val.localSizeBytes <= most_spill_val expected: true   actual: true   ok  (line 807)
+
+all tests passed

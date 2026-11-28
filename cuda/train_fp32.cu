@@ -1,10 +1,11 @@
-// train_fp32.cu — trains GPT-2 small from scratch on the FineWeb-Edu token files in float (model_fp32.cuh), on
-// one GPU or on several GPUs of one machine: params, grads, activations, and AdamW's m and v all float, the exact
-// reference the other two are checked against: train_bf16.cu (bfloat16) and train_8bit.cu (8 bits).
+// train_fp32.cu — trains nanochat's d24 model (24 layers x 1,536, about 0.73B parameters) from scratch on the ClimbMix
+// token files in float (model_fp32.cuh), on the CUDA cores of any GPU, one or several of one machine, with QK-norm, the
+// logit softcap and the sliding window as train_bf16.cu and train_8bit.cu: params, grads, activations, and AdamW's m
+// and v all float, the exact reference the other two are checked against.
 // The defaults are llm.c's GPT-2 (124M) run: 524,288 tokens a step, one pass over the train files (10B tokens:
 // 19,073 steps), warmup 700 steps, learning rate 6e-4 down to 0.
 //
-//     nvcc -O3 -std=c++17 -arch=native train_fp32.cu -o train_fp32 -lnccl
+//     nvcc -O3 -std=c++17 -arch=native train_fp32.cu -o train_fp32 -lnccl   # any GPU: no tensor cores
 //     torchrun --standalone --nproc_per_node=8 --no-python ./train_fp32   # 8 GPUs (distributed.cuh)
 //     ./train_fp32                                                        # one GPU: the same steps, 8x the time
 //     ./train_fp32 --steps 20 --tokens-per-step 32768 --val-every 10      # a quick try
@@ -12,12 +13,13 @@
 //     ./train_fp32 --checkpoint-dir ckpt --resume ckpt                    # on from the newest (checkpoint.cuh)
 //
 // One step trains on tokens_per_step tokens, all GPUs together: each GPU runs micro_batches batches of
-// {64, 1024}, 524,288 / (GPUs x 65,536) of them: 1 on 8 GPUs, 8 on one. In float the activations take
-// twice the memory they take in train_bf16.cu, about 69 GB at 64 rows: on a GPU of 80 GB or less, --batch-size 32.
+// {4, 2048}, 524,288 / (GPUs x 8,192) of them: 8 on 8 GPUs, 64 on one. In float the activations take twice the
+// memory they take in train_bf16.cu, about 9 GB a row at 2,048 tokens, and the params, grads, m and v 12 GB: on a
+// GPU of 24 GB, --batch-size 1.
 //
 //     zero the grads
 //     micro_batches times:   next batch → gpt2_train_step: forward, backward (each row's loss
-//                            1 / (micro_batches x 65,536), the grads adding up)
+//                            1 / (micro_batches x 8,192), the grads adding up)
 //     average the grads over the GPUs, each GPU its own slice (on one GPU: nothing to do)
 //     the norm of all the grads → AdamW on this GPU's slice, at this step's learning rate, clipped to norm 1
 //     every GPU's slice of the new params to every GPU (on one GPU: nothing to do)
@@ -25,10 +27,60 @@
 // The learning rate, the val loss, the progress lines and the flags are train_bf16.cu's; the settings, flags
 // and printing all three programs share: common/training.cuh.
 #include <chrono>
+#include <cstring>                                  // strlen: the model's name for print_run
 #include "common/training.cuh"                 // TrainConfig, parse_args, learning_rate_at, print0, ...
 #include "model_fp32.cuh"                      // GPT2Activations, gpt2_train_step, AdamW
 #include "helper/checkpoint.cuh"
 #include "kernels/fp32/grad_norm.cuh"          // GradNorm: the float grads' norm
+
+// The model it trains (in place of GPT-2 small's 12 layers x 768, 12 heads, 1,024 tokens): nanochat's d24 size, about
+// 0.73B parameters (24 x 12 x 1,536² in the blocks, 32,768 x 1,536 in wte), head size 1,536 / 12 = 128
+#define TRAIN_FP32_NUM_LAYERS 24
+#define TRAIN_FP32_EMBED_DIM 1536
+#define TRAIN_FP32_NUM_HEADS 12
+#define TRAIN_FP32_VOCAB_SIZE 32768                        // nanochat's tokenizer (python/climbmix.py trains it): 2^15 ids, wte's rows with no padding
+#define TRAIN_FP32_ATTENTION_WINDOW 512                    // the short layers' sliding window, a quarter of the row (nanochat's SSSL: 3 short layers, 1 long, the last long); 0: none
+#define TRAIN_FP32_TRAIN_FILES "python/tokenizer/data/climbmix/climbmix_train_%06d.bin"   // NVIDIA ClimbMix (nanochat's data), tokenized by python/climbmix.py
+#define TRAIN_FP32_VAL_FILES "python/tokenizer/data/climbmix/climbmix_val_%06d.bin"
+#define TRAIN_FP32_MAX_SEQ_LEN 2048                     // wpe's rows, and the default tokens a row
+#define TRAIN_FP32_BATCH_SIZE 4                         // the default rows a micro-batch: about 9 GB of activations a row at 2,048 tokens, twice train_bf16's
+#define TRAIN_FP32_LINEAR_BIAS 0                      // the 4 linears' biases: 0, none (as nanochat; no bias grads); 1, GPT-2's. --linear-bias
+                                                       // changes it. The LayerNorms keep theirs
+#define TRAIN_FP32_QK_NORM 1                           // 1: QK-norm before attention (nanochat's: query's and key's head rows to RMS 1.2);
+                                                       // 0: none. Without it (and the softcap) the 8-bit d24 run got worse from step ~1700
+#define TRAIN_FP32_LOGIT_SOFTCAP 15.0f                 // each logit capped to c · tanh(logit / c) before the softmax (nanochat's 15); 0: none
+
+/// Gives the model this program trains.
+///
+///   c   the run's settings: linear_bias
+static GPT2Config model_config_of(const TrainConfig& c) {
+    // GPT2Config with the sizes above, QK-norm and the logit softcap as the defines say, and the linears' biases
+    // or not as the run says.
+    GPT2Config config;
+    config.linear_bias = c.linear_bias;
+    config.num_layers = TRAIN_FP32_NUM_LAYERS;
+    config.embed_dim = TRAIN_FP32_EMBED_DIM;
+    config.num_heads = TRAIN_FP32_NUM_HEADS;
+    config.max_seq_len = TRAIN_FP32_MAX_SEQ_LEN;
+    config.vocab_size = TRAIN_FP32_VOCAB_SIZE;
+    config.padded_vocab_size = TRAIN_FP32_VOCAB_SIZE;
+    config.attention_window = TRAIN_FP32_ATTENTION_WINDOW;
+    config.qk_norm = TRAIN_FP32_QK_NORM != 0;
+    config.logit_softcap = TRAIN_FP32_LOGIT_SOFTCAP;
+    return config;
+}
+
+/// Gives this program's run defaults.
+static TrainConfig train_defaults_of(void) {
+    // TrainConfig's, with the model's context as seq_len, TRAIN_FP32_BATCH_SIZE rows and TRAIN_FP32_LINEAR_BIAS.
+    TrainConfig defaults;
+    defaults.linear_bias = TRAIN_FP32_LINEAR_BIAS != 0;
+    defaults.seq_len = TRAIN_FP32_MAX_SEQ_LEN;
+    defaults.batch_size = TRAIN_FP32_BATCH_SIZE;
+    defaults.train_files = TRAIN_FP32_TRAIN_FILES;
+    defaults.val_files = TRAIN_FP32_VAL_FILES;
+    return defaults;
+}
 
 /// Gives the val loss: the mean loss of the first val_batches batches, averaged over the GPUs.
 ///
@@ -54,7 +106,7 @@ static float val_loss(DataLoader& val_loader, const Tensor& token_ids, const Ten
 
 int main(int argc, char** argv) {
     // 1. the settings, the GPUs and the data: every file's header checked before anything else
-    TrainConfig c = parse_args(argc, argv);
+    TrainConfig c = parse_args(argc, argv, train_defaults_of());
     stop_unless_adamw(c, "train_fp32");
     Distributed distributed(c.nccl_id_file);                            // first: it picks this process's GPU
     int micro_batches = micro_batches_of(c, distributed);
@@ -65,7 +117,7 @@ int main(int argc, char** argv) {
 
     // 2. the model: its params and grads live in AdamW, the model reads and writes views of them. Every rank
     // makes the same starting values from the same seed; it updates its own slice.
-    GPT2Config model_config;                                            // GPT-2 small
+    GPT2Config model_config = model_config_of(c);                        // 24 layers x 1,536, 12 heads, 2,048 tokens
     AdamW optimizer(GPT2Params::shapes(model_config), adamw_config_of(c), distributed.rank(),
                     distributed.world_size());
     GPT2Params params = params_of(optimizer, model_config);
@@ -78,7 +130,13 @@ int main(int argc, char** argv) {
     Tensor grads_slice = optimizer.all_grads().narrow(0, optimizer.slice_start(), optimizer.slice_size());
     Tensor grad_norm_block_sums = Tensor::zeros({2, GRAD_NORM_BLOCKS});
     GradNorm grad_norm(grad_norm_block_sums);
-    print_run("float", c, optimizer, micro_batches, train_loader, val_loader, distributed);
+    char model_name_list[128];                                          // "float", then QK-norm and the softcap if on
+    snprintf(model_name_list, sizeof(model_name_list), "float%s%s", model_config.qk_norm ? ", QK-norm" : "",
+             model_config.logit_softcap > 0.0f ? ", logit softcap " : "");
+    if (model_config.logit_softcap > 0.0f)
+        snprintf(model_name_list + strlen(model_name_list), sizeof(model_name_list) - strlen(model_name_list), "%g",
+                 model_config.logit_softcap);
+    print_run(model_name_list, c, optimizer, micro_batches, train_loader, val_loader, distributed);
 
     // 3. from a checkpoint: its params (their own master), m, v, step count and the train loader's place
     int first_step = 0;

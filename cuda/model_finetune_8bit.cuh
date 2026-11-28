@@ -4,7 +4,7 @@
 #define MODEL_FINETUNE_8BIT_CUH
 
 #include "model_8bit.cuh"                                  // the 8-bit model: blocks, head, AdamW8bit, the activations
-#include "kernels/finetune/softmax_loss_finetune_bf16.cuh"  // the loss with the -1 targets left out
+#include "kernels/bf16/softmax_loss_finetune_bf16.cuh"      // the loss with the -1 targets left out
 
 /// Runs the whole forward as gpt2_8bit_forward does, the loss leaving out the rows with target -1.
 ///

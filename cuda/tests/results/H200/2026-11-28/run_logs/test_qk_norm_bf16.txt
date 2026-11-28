@@ -1,0 +1,71 @@
+log: logs/tests/test_qk_norm_bf16_2026-11-28_115151.log
+
+matches_pytorch_on_d24_rows
+    qkv {2, 256, 4608}, 12 heads of 128
+    query:
+
+matches_pytorch
+    input: relative_difference(y_list[part_val], expected_y_tensor.detach()) expected: 0 +/- 0.01   actual: 0.00268898   ok  (line 120)
+    input: relative_difference(rstd_list[part_val], expected_rstd_tensor) expected: 0 +/- 1e-05   actual: 0   ok  (line 121)
+    input: relative_difference(dx_list[part_val], x_tensor.grad()) expected: 0 +/- 0.01   actual: 0.00203743   ok  (line 122)
+    key:
+    input: relative_difference(y_list[part_val], expected_y_tensor.detach()) expected: 0 +/- 0.01   actual: 0.00278997   ok  (line 120)
+    input: relative_difference(rstd_list[part_val], expected_rstd_tensor) expected: 0 +/- 1e-05   actual: 0   ok  (line 121)
+    input: relative_difference(dx_list[part_val], x_tensor.grad()) expected: 0 +/- 0.01   actual: 0.00212728   ok  (line 122)
+    value, untouched:
+    input: (y_list[2] - x_list[2]).abs().max().item<float>() expected: 0   actual: 0   ok  (line 125)
+    input: (dx_list[2] - dy_list[2]).abs().max().item<float>() expected: 0   actual: 0   ok  (line 126)
+
+matches_pytorch_with_heads_of_64
+    qkv {3, 5, 768}, 4 heads of 64
+    query:
+
+matches_pytorch
+    input: relative_difference(y_list[part_val], expected_y_tensor.detach()) expected: 0 +/- 0.01   actual: 0.00214865   ok  (line 120)
+    input: relative_difference(rstd_list[part_val], expected_rstd_tensor) expected: 0 +/- 1e-05   actual: 7.53345e-08   ok  (line 121)
+    input: relative_difference(dx_list[part_val], x_tensor.grad()) expected: 0 +/- 0.01   actual: 0.00236479   ok  (line 122)
+    key:
+    input: relative_difference(y_list[part_val], expected_y_tensor.detach()) expected: 0 +/- 0.01   actual: 0.00212455   ok  (line 120)
+    input: relative_difference(rstd_list[part_val], expected_rstd_tensor) expected: 0 +/- 1e-05   actual: 7.45533e-08   ok  (line 121)
+    input: relative_difference(dx_list[part_val], x_tensor.grad()) expected: 0 +/- 0.01   actual: 0.00247677   ok  (line 122)
+    value, untouched:
+    input: (y_list[2] - x_list[2]).abs().max().item<float>() expected: 0   actual: 0   ok  (line 125)
+    input: (dx_list[2] - dy_list[2]).abs().max().item<float>() expected: 0   actual: 0   ok  (line 126)
+
+one_head_row_by_hand
+    input: query_rstd_tensor.tolist()[0]        expected: 0.365148 +/- 1e-06   actual: 0.365148   ok  (line 158)
+    input: key_rstd_tensor.tolist()[0]          expected: 0.5 +/- 1e-06   actual: 0.5   ok  (line 159)
+    input: y_list[index_val]                    expected: 0.438178 +/- 0.01   actual: 0.4375   ok  (line 162)
+    input: y_list[index_val]                    expected: 0.876356 +/- 0.01   actual: 0.875   ok  (line 162)
+    input: y_list[index_val]                    expected: 1.31453 +/- 0.01   actual: 1.3125   ok  (line 162)
+    input: y_list[index_val]                    expected: 1.75271 +/- 0.01   actual: 1.75   ok  (line 162)
+    input: y_list[index_val]                    expected: 1.2 +/- 0.01   actual: 1.20312   ok  (line 162)
+    input: y_list[index_val]                    expected: 1.2 +/- 0.01   actual: 1.20312   ok  (line 162)
+    input: y_list[index_val]                    expected: 1.2 +/- 0.01   actual: 1.20312   ok  (line 162)
+    input: y_list[index_val]                    expected: 1.2 +/- 0.01   actual: 1.20312   ok  (line 162)
+    input: y_list[index_val]                    expected: 5 +/- 0.01   actual: 5   ok  (line 162)
+    input: y_list[index_val]                    expected: 6 +/- 0.01   actual: 6   ok  (line 162)
+    input: y_list[index_val]                    expected: 7 +/- 0.01   actual: 7   ok  (line 162)
+    input: y_list[index_val]                    expected: 8 +/- 0.01   actual: 8   ok  (line 162)
+    input: dx_list[index_val]                   expected: 0.423572 +/- 0.002   actual: 0.423828   ok  (line 168)
+    input: dx_list[index_val]                   expected: -0.0292119 +/- 0.002   actual: -0.0291748   ok  (line 168)
+    input: dx_list[index_val]                   expected: -0.0438178 +/- 0.002   actual: -0.0437012   ok  (line 168)
+    input: dx_list[index_val]                   expected: -0.0584237 +/- 0.002   actual: -0.0583496   ok  (line 168)
+    input: dx_list[index_val]                   expected: 0 +/- 0.002   actual: 0   ok  (line 168)
+    input: dx_list[index_val]                   expected: 0 +/- 0.002   actual: 0   ok  (line 168)
+    input: dx_list[index_val]                   expected: 0 +/- 0.002   actual: 0   ok  (line 168)
+    input: dx_list[index_val]                   expected: 0 +/- 0.002   actual: 0   ok  (line 168)
+    input: dx_list[index_val]                   expected: 1 +/- 0.002   actual: 1   ok  (line 168)
+    input: dx_list[index_val]                   expected: 1 +/- 0.002   actual: 1   ok  (line 168)
+    input: dx_list[index_val]                   expected: 1 +/- 0.002   actual: 1   ok  (line 168)
+    input: dx_list[index_val]                   expected: 1 +/- 0.002   actual: 1   ok  (line 168)
+
+every_kernel_fits_its_block
+    qk_norm_bf16_forward_kernel: 32 registers per thread, largest block 1024 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= HARDWARE_MAX_THREADS_PER_BLOCK expected: true   actual: true   ok  (line 185)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 186)
+    qk_norm_bf16_backward_kernel: 32 registers per thread, largest block 1024 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= HARDWARE_MAX_THREADS_PER_BLOCK expected: true   actual: true   ok  (line 185)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 186)
+
+all tests passed

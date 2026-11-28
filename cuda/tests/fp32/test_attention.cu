@@ -5,8 +5,8 @@
 // Part 1 checks both against PyTorch's scaled_dot_product_attention (causal), with autograd for the backward,
 // and logsumexp against PyTorch's logsumexp of the masked scores; part 2 checks numbers worked out by hand and
 // what the mask must give; part 3 checks that each kernel's registers fit its block, and other block sizes.
-// Flash attention takes head_size ATTENTION_FLASH_HEAD_SIZE (64) and seq_len a multiple of ATTENTION_FLASH_TILE
-// (32), so every test is of those sizes. bfloat16 (its steps and its flash attention):
+// Flash attention takes head_size 64 (seq_len a multiple of 32) or 128 (a multiple of 16), so every test is of
+// those sizes; the sliding window against PyTorch with the window as a mask. bfloat16 (its steps and its flash attention):
 // cuda/tests/bf16/test_attention_bf16.cu; 8-bit: cuda/tests/test_attention_8bit.cu. The timings are in cuda/tests/fp32/tune_attention.cu.
 // (The C# trainer had no attention test: TorchSharp's was trusted.)
 #include <torch/types.h>              // torch::scaled_dot_product_attention, torch::randn, backward(); before CUDA headers
@@ -18,8 +18,12 @@ static const double TOLERANCE = 1e-5; // largest difference from PyTorch, as a f
 
 #define GPT2_NUM_HEADS 12             // GPT-2 small's heads
 #define GPT2_SEQ_LEN 1024             // its tokens per row
-#define HEAD_SIZE ATTENTION_FLASH_HEAD_SIZE   // 64, the only head_size flash attention takes
-#define TILE ATTENTION_FLASH_TILE             // 32, the fewest tokens it takes
+#define HEAD_SIZE ATTENTION_FLASH_SMALL_HEAD_SIZE                                    // 64, GPT-2's: most tests' head
+#define TILE AttentionFlashTiles<ATTENTION_FLASH_SMALL_HEAD_SIZE>::TILE              // 32, the fewest tokens it takes
+#define LARGE_HEAD_SIZE ATTENTION_FLASH_LARGE_HEAD_SIZE                              // 128, nanochat's d24
+#define LARGE_TILE AttentionFlashTiles<ATTENTION_FLASH_LARGE_HEAD_SIZE>::TILE        // 16
+#define D24_SEQ_LEN 2048              // nanochat's d24 row
+#define D24_WINDOW 512                // and its short layers' window
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -68,6 +72,8 @@ static double relative_difference_on_gpu(const Tensor &mine_tensor, const torch:
 struct FlashTensors
 {
     // All float, made with 0s except qkv and output_grad, which the test fills.
+    size_t head_size_val;             // 64 or 128
+    size_t window_val = 0;            // the sliding window forward and backward run with; 0: none
     // forward
     Tensor qkv_tensor;
     Tensor output_tensor;
@@ -77,10 +83,11 @@ struct FlashTensors
     Tensor qkv_grad_tensor;
     Tensor row_dot_tensor;
 
-    /// Makes them for batch_size x num_heads heads of seq_len tokens of HEAD_SIZE columns.
-    FlashTensors(size_t batch_size_val, size_t num_heads_val, size_t seq_len_val)
+    /// Makes them for batch_size x num_heads heads of seq_len tokens of head_size columns (HEAD_SIZE if not given).
+    FlashTensors(size_t batch_size_val, size_t num_heads_val, size_t seq_len_val, size_t head_size_given_val = HEAD_SIZE)
+        : head_size_val(head_size_given_val)
     {
-        size_t embed_dim_val = num_heads_val * HEAD_SIZE;
+        size_t embed_dim_val = num_heads_val * head_size_val;
         qkv_tensor = Tensor::zeros({batch_size_val, seq_len_val, 3 * embed_dim_val});
         output_tensor = Tensor::zeros({batch_size_val, seq_len_val, embed_dim_val});
         logsumexp_tensor = Tensor::zeros({batch_size_val, num_heads_val, seq_len_val});
@@ -89,17 +96,17 @@ struct FlashTensors
         row_dot_tensor = Tensor::zeros({batch_size_val, num_heads_val, seq_len_val});
     }
 
-    /// Runs attention_flash_forward on these tensors.
+    /// Runs attention_flash_forward on these tensors, at window_val.
     void forward()
     {
-        attention_flash_forward(output_tensor, logsumexp_tensor, qkv_tensor);
+        attention_flash_forward(output_tensor, logsumexp_tensor, qkv_tensor, window_val);
     }
 
-    /// Runs attention_flash_backward on these tensors, row_dot at this block size (the default if not given).
+    /// Runs attention_flash_backward on these tensors at window_val, row_dot at this block size (the default if not given).
     void backward(int threads_per_block_val = ATTENTION_FLASH_ROW_DOT_THREADS_PER_BLOCK)
     {
         attention_flash_backward(qkv_grad_tensor, output_grad_tensor, output_tensor, qkv_tensor, logsumexp_tensor,
-                                 row_dot_tensor, threads_per_block_val);
+                                 row_dot_tensor, threads_per_block_val, window_val);
     }
 };
 
@@ -107,43 +114,50 @@ struct FlashTensors
 struct PytorchAttention
 {
     // As GPT-2's model.py does it: qkv split into q, k, v, each cut into heads, then scaled_dot_product_attention
-    // with is_causal, and autograd. logsumexp is worked out on the side: logsumexp of each row of masked scores.
+    // with is_causal (with a window: the window as a mask), and autograd. logsumexp is worked out on the side:
+    // logsumexp of each row of masked scores.
     torch::Tensor qkv_tensor;
     torch::Tensor output_tensor;
     torch::Tensor logsumexp_tensor;
 
-    /// Works out output, qkv.grad() and logsumexp from my qkv and output_grad.
+    /// Works out output, qkv.grad() and logsumexp from my qkv and output_grad, at my window.
     PytorchAttention(const FlashTensors &mine_val)
     {
         // 1. the sizes
         int64_t batch_size_val = mine_val.logsumexp_tensor.size(0);
         int64_t num_heads_val = mine_val.logsumexp_tensor.size(1);
         int64_t seq_len_val = mine_val.logsumexp_tensor.size(2);
-        int64_t embed_dim_val = num_heads_val * HEAD_SIZE;
-        // 2. qkv split and cut into heads, then the causal attention and its backward
+        int64_t head_size_val = (int64_t)mine_val.head_size_val;
+        int64_t embed_dim_val = num_heads_val * head_size_val;
+        int64_t window_val = (int64_t)mine_val.window_val;
+        // 2. qkv split and cut into heads, then the causal attention and its backward; seen: true where the query
+        //    (row) sees the key (column): at or before it, and with a window at most window_val before it
         qkv_tensor = pytorch_copy_of(mine_val.qkv_tensor).requires_grad_(true);
         std::vector<torch::Tensor> parts_list = qkv_tensor.split(embed_dim_val, 2);
         auto heads_val = [&](const torch::Tensor &part_tensor) {
-            return part_tensor.view({batch_size_val, seq_len_val, num_heads_val, (int64_t)HEAD_SIZE}).transpose(1, 2);
+            return part_tensor.view({batch_size_val, seq_len_val, num_heads_val, head_size_val}).transpose(1, 2);
         };
         torch::Tensor q_tensor = heads_val(parts_list[0]);
         torch::Tensor k_tensor = heads_val(parts_list[1]);
         torch::Tensor v_tensor = heads_val(parts_list[2]);
-        torch::Tensor y_tensor = torch::scaled_dot_product_attention(q_tensor, k_tensor, v_tensor, {}, 0.0, true);
+        torch::Tensor seen_tensor = torch::ones({seq_len_val, seq_len_val}, q_tensor.options().dtype(torch::kBool)).tril();
+        if (window_val > 0) seen_tensor = seen_tensor.triu(-window_val);
+        torch::Tensor y_tensor = window_val > 0 ? torch::scaled_dot_product_attention(q_tensor, k_tensor, v_tensor, seen_tensor, 0.0, false)
+                                                : torch::scaled_dot_product_attention(q_tensor, k_tensor, v_tensor, {}, 0.0, true);
         output_tensor = y_tensor.transpose(1, 2).contiguous().view({batch_size_val, seq_len_val, embed_dim_val});
         output_tensor.backward(pytorch_copy_of(mine_val.output_grad_tensor));
         // 3. logsumexp, on the side
         torch::NoGradGuard no_grad_val;
-        torch::Tensor scores_tensor = q_tensor.matmul(k_tensor.transpose(-2, -1)) / std::sqrt((double)HEAD_SIZE);
-        torch::Tensor after_tensor = torch::ones({seq_len_val, seq_len_val}, scores_tensor.options().dtype(torch::kBool)).triu(1);
-        logsumexp_tensor = scores_tensor.masked_fill(after_tensor, -INFINITY).logsumexp(-1);
+        torch::Tensor scores_tensor = q_tensor.matmul(k_tensor.transpose(-2, -1)) / std::sqrt((double)head_size_val);
+        logsumexp_tensor = scores_tensor.masked_fill(seen_tensor.logical_not(), -INFINITY).logsumexp(-1);
     }
 };
 
-/// Makes FlashTensors for {batch_size, num_heads, seq_len} with random qkv and output_grad.
-static FlashTensors random_flash_tensors(size_t batch_size_val, size_t num_heads_val, size_t seq_len_val)
+/// Makes FlashTensors for {batch_size, num_heads, seq_len} heads of head_size (HEAD_SIZE if not given), random qkv and output_grad.
+static FlashTensors random_flash_tensors(size_t batch_size_val, size_t num_heads_val, size_t seq_len_val,
+                                         size_t head_size_val = HEAD_SIZE)
 {
-    FlashTensors tensors_val(batch_size_val, num_heads_val, seq_len_val);
+    FlashTensors tensors_val(batch_size_val, num_heads_val, seq_len_val, head_size_val);
     tensors_val.qkv_tensor = random_tensor_on_gpu(tensors_val.qkv_tensor.shape());
     tensors_val.output_grad_tensor = random_tensor_on_gpu(tensors_val.output_tensor.shape());
     return tensors_val;
@@ -156,29 +170,43 @@ static FlashTensors random_flash_tensors(size_t batch_size_val, size_t num_heads
 ///   batch_size_val   rows of the batch
 ///   num_heads_val    heads
 ///   seq_len_val      tokens a row
-static void forward_and_backward_match_pytorch(size_t batch_size_val, size_t num_heads_val, size_t seq_len_val)
+///   head_size_val    64 or 128; HEAD_SIZE if not given
+///   window_val       the sliding window; 0 (not given): none
+static void forward_and_backward_match_pytorch(size_t batch_size_val, size_t num_heads_val, size_t seq_len_val,
+                                               size_t head_size_val = HEAD_SIZE, size_t window_val = 0)
 {
     // 1. random qkv and output_grad; mine
     torch::manual_seed(0);
-    FlashTensors mine_val = random_flash_tensors(batch_size_val, num_heads_val, seq_len_val);
+    FlashTensors mine_val = random_flash_tensors(batch_size_val, num_heads_val, seq_len_val, head_size_val);
+    mine_val.window_val = window_val;
     mine_val.forward();
     mine_val.backward();
     // 2. PyTorch's
     PytorchAttention pytorch_val(mine_val);
     // 3. check
+    printf("    {%zu, %zu, %zu}, heads of %zu, window %zu:\n", batch_size_val, num_heads_val, seq_len_val, head_size_val,
+           window_val);
     ASSERT_NEAR(relative_difference_on_gpu(mine_val.output_tensor, pytorch_val.output_tensor), 0.0, TOLERANCE);
     ASSERT_NEAR(relative_difference_on_gpu(mine_val.logsumexp_tensor, pytorch_val.logsumexp_tensor), 0.0, TOLERANCE);
     ASSERT_NEAR(relative_difference_on_gpu(mine_val.qkv_grad_tensor, pytorch_val.qkv_tensor.grad()), 0.0, TOLERANCE);
 }
 
-static void needs_head_size_64_and_whole_tiles(void)
+static void needs_head_size_64_or_128_and_whole_tiles(void)
 {
-    // Expect: attention_flash_fits says no to a seq_len that is not a multiple of 32 (1000 = 31 x 32 + 8) and to
-    // a head_size other than 64 (32); yes to 1024 and 64, and to 96 = 3 tiles, on any GPU.
+    // Expect: attention_flash_fits says no to a seq_len that is not a multiple of the tile (1000 = 31 x 32 + 8 =
+    // 62 x 16 + 8) and to a head_size other than 64 or 128 (32, 256); yes to 1024 at 64 and 2048 at 128, to 96 = 3
+    // tiles at 64 and 48 = 3 tiles at 128, on any GPU. The tiles: 32 at 64, 16 at 128, 0 at anything else.
     ASSERT_EQ(attention_flash_fits(1000, HEAD_SIZE), false);
+    ASSERT_EQ(attention_flash_fits(1000, LARGE_HEAD_SIZE), false);
     ASSERT_EQ(attention_flash_fits(GPT2_SEQ_LEN, HEAD_SIZE / 2), false);
+    ASSERT_EQ(attention_flash_fits(GPT2_SEQ_LEN, 2 * LARGE_HEAD_SIZE), false);
     ASSERT_EQ(attention_flash_fits(GPT2_SEQ_LEN, HEAD_SIZE), true);
+    ASSERT_EQ(attention_flash_fits(D24_SEQ_LEN, LARGE_HEAD_SIZE), true);
     ASSERT_EQ(attention_flash_fits(3 * TILE, HEAD_SIZE), true);
+    ASSERT_EQ(attention_flash_fits(3 * LARGE_TILE, LARGE_HEAD_SIZE), true);
+    ASSERT_EQ(attention_flash_tile(HEAD_SIZE), 32);
+    ASSERT_EQ(attention_flash_tile(LARGE_HEAD_SIZE), 16);
+    ASSERT_EQ(attention_flash_tile(HEAD_SIZE / 2), 0);
 }
 
 static void matches_pytorch_on_one_tile(void)
@@ -207,6 +235,54 @@ static void matches_pytorch_on_gpt2_small_size(void)
     // Expect: {4, 12, 1024}, GPT-2 small's size: 32 tiles per head, 1,536 blocks; each row's sum runs over up to
     // 1024 keys in 32 tiles. The same.
     forward_and_backward_match_pytorch(4, GPT2_NUM_HEADS, GPT2_SEQ_LEN);
+}
+
+static void matches_pytorch_with_heads_of_128(void)
+{
+    // Expect: heads of 128 (nanochat's d24), tiles of 16 queries and 16 keys, 16 lanes a row: {1, 2, 16} (one tile,
+    // all on the diagonal), {3, 2, 48} (3 tiles, 3 batch rows) and {2, 12, 256} (16 tiles a head). output, logsumexp
+    // and qkv_grad within 1e-5 of PyTorch's.
+    forward_and_backward_match_pytorch(1, 2, LARGE_TILE, LARGE_HEAD_SIZE);
+    forward_and_backward_match_pytorch(3, 2, 3 * LARGE_TILE, LARGE_HEAD_SIZE);
+    forward_and_backward_match_pytorch(2, GPT2_NUM_HEADS, 16 * LARGE_TILE, LARGE_HEAD_SIZE);
+}
+
+static void a_window_sees_only_its_keys(void)
+{
+    // Expect: a sliding window (a query sees its own key and the `window` keys before it, as FlashAttention-3's
+    // window_size = (window, 0)) against PyTorch with the window as a mask, within 1e-5: heads of 64 on {2, 4, 256}
+    // at windows of 32 and 64 (whole tiles: the oldest walked tile masked along its diagonal) and 40 (not whole
+    // tiles: some rows see no key in their first tile, which must add nothing); heads of 128 on {2, 4, 256} at 16, 40
+    // and 64; and d24's {1, 12, 2048} at 512, heads of 128.
+    for (size_t window_val : {(size_t)TILE, (size_t)40, (size_t)(2 * TILE)})
+        forward_and_backward_match_pytorch(2, 4, 8 * TILE, HEAD_SIZE, window_val);
+    for (size_t window_val : {(size_t)LARGE_TILE, (size_t)40, (size_t)(4 * LARGE_TILE)})
+        forward_and_backward_match_pytorch(2, 4, 16 * LARGE_TILE, LARGE_HEAD_SIZE, window_val);
+    forward_and_backward_match_pytorch(1, GPT2_NUM_HEADS, D24_SEQ_LEN, LARGE_HEAD_SIZE, D24_WINDOW);
+}
+
+static void a_window_as_long_as_the_row_changes_nothing(void)
+{
+    // Expect: {2, 4, 256} with a window of 256, heads of 64 and of 128: no query is more than 255 after a key, so
+    // nothing is masked and no tile skipped: output, logsumexp and qkv_grad the very bits of no window.
+    for (size_t head_size_val : {(size_t)HEAD_SIZE, (size_t)LARGE_HEAD_SIZE})
+    {
+        torch::manual_seed(0);
+        FlashTensors plain_val = random_flash_tensors(2, 4, 256, head_size_val);
+        FlashTensors windowed_val(2, 4, 256, head_size_val);
+        windowed_val.qkv_tensor.copy_(plain_val.qkv_tensor);
+        windowed_val.output_grad_tensor.copy_(plain_val.output_grad_tensor);
+        windowed_val.window_val = 256;
+        plain_val.forward();
+        plain_val.backward();
+        windowed_val.forward();
+        windowed_val.backward();
+        print_test_name(__func__);
+        printf("    heads of %zu:\n", head_size_val);
+        ASSERT_EQ(torch::equal(pytorch_copy_of(windowed_val.output_tensor), pytorch_copy_of(plain_val.output_tensor)), true);
+        ASSERT_EQ(torch::equal(pytorch_copy_of(windowed_val.logsumexp_tensor), pytorch_copy_of(plain_val.logsumexp_tensor)), true);
+        ASSERT_EQ(torch::equal(pytorch_copy_of(windowed_val.qkv_grad_tensor), pytorch_copy_of(plain_val.qkv_grad_tensor)), true);
+    }
 }
 
 // ══ part 2: numbers worked out by hand ════════════════════════════════════════
@@ -481,22 +557,28 @@ static void backward_writes_over_qkv_grad_the_same_every_time(void)
 
 static void every_kernel_fits_its_block(void)
 {
-    // Expect: each kernel can be launched with its threads per block (256), and nothing is spilled. The compiler
-    // picks each kernel's registers per thread; cudaFuncGetAttributes reads what it wrote down, without running
-    // anything:
+    // Expect: each kernel, at heads of 64 and of 128, can be launched with its threads per block (256), and nothing
+    // is spilled. The compiler picks each kernel's registers per thread; cudaFuncGetAttributes reads what it wrote
+    // down, without running anything:
     //
     //     numRegs              registers per thread
     //     maxThreadsPerBlock   the largest block it can be launched with
     //     localSizeBytes       local memory per thread (spills and stack): 0 if nothing spills
-    const int kernel_count_val = 4;
-    const void *kernels_list[kernel_count_val] = {(const void *)attention_flash_forward_kernel,
-                                                  (const void *)attention_flash_row_dot_kernel,
-                                                  (const void *)attention_flash_key_grad_kernel,
-                                                  (const void *)attention_flash_query_grad_kernel};
-    const char *names_list[kernel_count_val] = {"attention_flash_forward_kernel", "attention_flash_row_dot_kernel",
-                                                "attention_flash_key_grad_kernel", "attention_flash_query_grad_kernel"};
-    int threads_list[kernel_count_val] = {ATTENTION_FLASH_THREADS, ATTENTION_FLASH_ROW_DOT_THREADS_PER_BLOCK,
-                                          ATTENTION_FLASH_THREADS, ATTENTION_FLASH_THREADS};
+    const int kernel_count_val = 7;
+    const void *kernels_list[kernel_count_val] = {(const void *)attention_flash_forward_kernel<ATTENTION_FLASH_SMALL_HEAD_SIZE>,
+                                                  (const void *)attention_flash_key_grad_kernel<ATTENTION_FLASH_SMALL_HEAD_SIZE>,
+                                                  (const void *)attention_flash_query_grad_kernel<ATTENTION_FLASH_SMALL_HEAD_SIZE>,
+                                                  (const void *)attention_flash_forward_kernel<ATTENTION_FLASH_LARGE_HEAD_SIZE>,
+                                                  (const void *)attention_flash_key_grad_kernel<ATTENTION_FLASH_LARGE_HEAD_SIZE>,
+                                                  (const void *)attention_flash_query_grad_kernel<ATTENTION_FLASH_LARGE_HEAD_SIZE>,
+                                                  (const void *)attention_flash_row_dot_kernel};
+    const char *names_list[kernel_count_val] = {"attention_flash_forward_kernel<64>", "attention_flash_key_grad_kernel<64>",
+                                                "attention_flash_query_grad_kernel<64>", "attention_flash_forward_kernel<128>",
+                                                "attention_flash_key_grad_kernel<128>", "attention_flash_query_grad_kernel<128>",
+                                                "attention_flash_row_dot_kernel"};
+    int threads_list[kernel_count_val] = {ATTENTION_FLASH_THREADS, ATTENTION_FLASH_THREADS, ATTENTION_FLASH_THREADS,
+                                          ATTENTION_FLASH_THREADS, ATTENTION_FLASH_THREADS, ATTENTION_FLASH_THREADS,
+                                          ATTENTION_FLASH_ROW_DOT_THREADS_PER_BLOCK};
     for (int kernel_index_val = 0; kernel_index_val < kernel_count_val; kernel_index_val++)
     {
         // 1. what the compiler wrote down
@@ -538,11 +620,14 @@ static void any_block_size_gives_the_same_bits(void)
 int main(void)
 {
     start_run_log(TESTS_LOG_FOLDER, __FILE__);    // the console, and logs/tests/<test>_<date>_<time>.log
-    needs_head_size_64_and_whole_tiles();
+    needs_head_size_64_or_128_and_whole_tiles();
     matches_pytorch_on_one_tile();
     matches_pytorch_with_3_batch_rows_of_96_tokens();
     matches_pytorch_on_gpt2_heads_of_256_tokens();
     matches_pytorch_on_gpt2_small_size();
+    matches_pytorch_with_heads_of_128();
+    a_window_sees_only_its_keys();
+    a_window_as_long_as_the_row_changes_nothing();
 
     forward_of_the_note_s_example();
     backward_of_the_note_s_example();

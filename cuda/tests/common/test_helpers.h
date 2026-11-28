@@ -109,6 +109,7 @@ static void print_value(size_t value_val) { printf("%zu", value_val); }
 static void print_value(long value_val) { printf("%ld", value_val); }             // int64_t on Linux
 static void print_value(long long value_val) { printf("%lld", value_val); }       // int64_t on Windows
 static void print_value(float value_val) { printf("%g", value_val); }
+static void print_value(double value_val) { printf("%.9g", value_val); }   // its own: a double matches none of the above better than another
 static void print_value(const void* value_ptr) { printf("%p", value_ptr); }
 
 /// Prints {a, b, c}; a long list shows its first PRINTED_LIST_VALUES values and how many there are.

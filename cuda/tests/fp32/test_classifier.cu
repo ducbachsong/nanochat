@@ -103,12 +103,13 @@ static std::vector<float> list_of(const torch::Tensor &tensor)
 ///
 ///   logits_shape_list   {batch_size, seq_len, padded_vocab_size}
 ///   vocab_size_val      real columns of the logits
-static void forward_and_backward_match_pytorch(const Shape &logits_shape_list, size_t vocab_size_val)
+///   softcap_val         the logit softcap c; 0 (not given): none
+static void forward_and_backward_match_pytorch(const Shape &logits_shape_list, size_t vocab_size_val, float softcap_val = 0.0f)
 {
     // Runs one forward and one backward on random logits and targets, with losses_grad 1 / rows in every
-    // row (the mean), mine and PyTorch's cross_entropy over the first vocab_size columns with autograd.
-    // Checks that the losses, max_of_each_row, sum_of_each_row and logits_grad agree within TOLERANCE, the padding's
-    // gradient 0 on both sides.
+    // row (the mean), mine and PyTorch's cross_entropy over the first vocab_size columns with autograd (with a
+    // softcap, of c · tanh(logit / c), the cap's slope by autograd too). Checks that the losses, max_of_each_row,
+    // sum_of_each_row and logits_grad agree within TOLERANCE, the padding's gradient 0 on both sides.
     // 1. random logits and targets; mine
     torch::manual_seed(0);
     size_t batch_size_val = logits_shape_list[0];
@@ -122,13 +123,15 @@ static void forward_and_backward_match_pytorch(const Shape &logits_shape_list, s
     Tensor losses_grad_tensor = Tensor::zeros({batch_size_val, seq_len_val}).fill_(1.0 / rows_val);
     Tensor logits_grad_tensor = Tensor::zeros(logits_shape_list);
     classifier_forward(losses_tensor, max_of_each_row_tensor, sum_of_each_row_tensor, logits_tensor, targets_tensor,
-                       vocab_size_val);
+                       vocab_size_val, CLASSIFIER_FORWARD_THREADS_PER_BLOCK, softcap_val);
     classifier_backward(logits_grad_tensor, losses_grad_tensor, logits_tensor, targets_tensor, max_of_each_row_tensor,
-                        sum_of_each_row_tensor, vocab_size_val);
+                        sum_of_each_row_tensor, vocab_size_val, CLASSIFIER_BACKWARD_THREADS_PER_BLOCK, softcap_val);
 
-    // 2. PyTorch's cross_entropy over the words, with autograd; its row maxes and sums
+    // 2. PyTorch's cross_entropy over the words (capped, with a softcap), with autograd; its row maxes and sums
     torch::Tensor pytorch_logits_tensor = pytorch_copy_of(logits_tensor).requires_grad_(true);
-    torch::Tensor word_logits_tensor = word_logits_of(pytorch_logits_tensor, vocab_size_val);
+    torch::Tensor capped_logits_tensor =
+        softcap_val > 0.0f ? softcap_val * torch::tanh(pytorch_logits_tensor / softcap_val) : pytorch_logits_tensor;
+    torch::Tensor word_logits_tensor = word_logits_of(capped_logits_tensor, vocab_size_val);
     torch::Tensor pytorch_losses_tensor = torch::cross_entropy_loss(
         word_logits_tensor, pytorch_targets_of(targets_tensor).reshape({-1}), {}, at::Reduction::None);
     pytorch_losses_tensor.backward(pytorch_copy_of(losses_grad_tensor).reshape({-1}));
@@ -159,6 +162,17 @@ static void matches_pytorch_with_a_small_vocabulary(void)
     // each forward block have nothing, and float4 2 holds words 8, 9 and padding 10, 11. The backward's
     // 45 float4s are 1 part-full block. The same as PyTorch within 1e-5.
     forward_and_backward_match_pytorch({3, 5, 12}, 10);
+}
+
+static void matches_pytorch_with_a_softcap(void)
+{
+    // Expect: each logit capped to c · tanh(logit / c) before the softmax (nanochat's logit softcap), c = 1.5 so the
+    // random logits (std 1) are bent well away from themselves: GPT-2's rows and the small vocabulary's, as PyTorch's
+    // cross_entropy of the capped logits by autograd within 1e-5 (the losses, the capped rows' max and sum, and
+    // logits_grad with the cap's slope 1 - tanh²); and d24's vocabulary (32,768 words, no padding) at train_fp32's 15.
+    forward_and_backward_match_pytorch({2, 8, GPT2_PADDED_VOCAB_SIZE}, GPT2_VOCAB_SIZE, 1.5f);
+    forward_and_backward_match_pytorch({3, 5, 12}, 10, 1.5f);
+    forward_and_backward_match_pytorch({2, 4, 32768}, 32768, 15.0f);
 }
 
 static void forward_and_backward_in_bfloat16(void)
@@ -542,6 +556,7 @@ int main(void)
     start_run_log(TESTS_LOG_FOLDER, __FILE__);    // the console, and logs/tests/<test>_<date>_<time>.log
     matches_pytorch_on_gpt2_rows();
     matches_pytorch_with_a_small_vocabulary();
+    matches_pytorch_with_a_softcap();
     forward_and_backward_in_bfloat16();
 
     forward_of_1_2_3_4();

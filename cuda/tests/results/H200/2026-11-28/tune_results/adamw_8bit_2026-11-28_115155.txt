@@ -1,0 +1,54 @@
+log: cuda/tests/results/H200/adamw_8bit_2026-11-28_115155.txt
+GPU: NVIDIA H200   compute 9.0   132 SMs   150.1 GB   peak memory bandwidth 4814 GB/s   peak bfloat16 1071 TFLOPS   CUDA 13.4
+
+
+time_the_three_adamws_on_gpt2_small_size
+    average of 20 updates; this GPU's peak memory bandwidth 4814 GB/s
+    AdamW            bytes a value   time ms     GB/s    MBU
+    float                       28     0.821     4245    88%
+    bfloat16                    20     0.601     4144    86%
+    8-bit m and v               16     0.537     3710    77%
+
+time_the_kernel_with_other_block_and_thread_counts
+    this GPU's peak memory bandwidth 4814 GB/s
+    time in ms:   blocks   threads   float4s per thread     time     GB/s    MBU   same result
+                      40       128                 6077    7.119      280     6%   yes        
+                      40       256                 3039    3.742      532    11%   yes        
+                      40       512                 1520    2.116      941    20%   yes        
+                      40      1024                  760    1.379     1444    30%   yes        
+                     160       128                 1520    1.954     1019    21%   yes        
+                     160       256                  760    1.139     1748    36%   yes        
+                     160       512                  380    0.844     2360    49%   yes        
+                     160      1024                  190    0.943     2111    44%   yes        
+                     640       128                  380    0.753     2645    55%   yes        
+                     640       256                  190    0.624     3189    66%   yes        
+                     640       512                   95    0.776     2566    53%   yes        
+                     640      1024                   48    0.799     2492    52%   yes        
+                    2560       128                   95    0.644     3091    64%   yes        
+                    2560       256                   48    0.642     3101    64%   yes        
+                    2560       512                   24    0.732     2721    57%   yes        
+                    2560      1024                   12    0.789     2523    52%   yes        
+                   10240       128                   24    0.623     3198    66%   yes        
+                   10240       256                   12    0.596     3342    69%   yes        
+                   10240       512                    6    0.643     3096    64%   yes        
+                   10240      1024                    3    0.594     3351    70%   yes        
+                   40960       128                    6    0.536     3713    77%   yes           <- what adamw_update_8bit launches
+                   40960       256                    3    0.524     3797    79%   yes        
+                   40960       512                    2    0.587     3389    70%   yes        
+                   40960      1024                    1    0.684     2911    60%   yes        
+                  243047       128                    1    0.528     3774    78%   yes        
+                  243047       256                    1    0.612     3254    68%   yes        
+                  243047       512                    1    0.808     2466    51%   yes        
+                  243047      1024                    1    1.205     1653    34%   yes        
+                     132       128                 1842    2.268      878    18%   yes        
+                     132       256                  921    1.261     1579    33%   yes        
+                     132       512                  461    0.849     2345    49%   yes        
+                     132      1024                  231    0.731     2725    57%   yes        
+                     264       128                  921    1.283     1552    32%   yes        
+                     264       256                  461    0.787     2531    53%   yes        
+                     264       512                  231    0.698     2852    59%   yes        
+                     264      1024                  116    0.761     2616    54%   yes        
+    fastest        40960 blocks x  256 threads: 0.524 ms
+    input: launches_with_the_same_result_val    expected: 36   actual: 36   ok  (line 318)
+
+all tunes done

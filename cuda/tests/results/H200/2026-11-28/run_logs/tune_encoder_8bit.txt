@@ -1,0 +1,61 @@
+log: cuda/tests/results/H200/encoder_8bit_2026-11-28_115240.txt
+GPU: NVIDIA H200   compute 9.0   132 SMs   150.1 GB   peak memory bandwidth 4814 GB/s   peak bfloat16 1071 TFLOPS   CUDA 13.4
+
+
+time_8bit_forward_against_bfloat16
+    this GPU's peak 4814 GB/s; encoded's largest difference from the bfloat16 encoder: 3.78e-02 of its largest value
+    run                        MB        ms     GB/s    MBU
+    encoder_8bit_forward      131.9    0.0822     1605    33%
+      the rounding            116.1    0.0747     1553    32%
+      the gather               15.8    0.0082     1923    40%
+    encoder_bf16_forward       18.9    0.0084     2249    47%
+    the step's encoder and the head's rounding of wte:   bfloat16 encoder 0.0831 ms   8-bit encoder 0.0822 ms
+    input: difference_val <= EIGHT_BIT_TOLERANCE expected: true   actual: true   ok  (line 184)
+
+time_gather_with_other_block_and_thread_counts
+    15.8 MB asked for; this GPU's peak 4814 GB/s
+    blocks   threads        ms     GB/s    MBU   same result
+        40       128    0.0465      339     7%   yes        
+        40       256    0.0265      595    12%   yes        
+        40       512    0.0171      924    19%   yes        
+        40      1024    0.0114     1378    29%   yes        
+        80       128    0.0252      625    13%   yes        
+        80       256    0.0158      994    21%   yes        
+        80       512    0.0103     1532    32%   yes        
+        80      1024    0.0081     1955    41%   yes        
+       160       128    0.0151     1043    22%   yes        
+       160       256    0.0106     1492    31%   yes        
+       160       512    0.0076     2076    43%   yes        
+       160      1024    0.0075     2093    43%   yes        
+       320       128    0.0098     1604    33%   yes        
+       320       256    0.0078     2018    42%   yes        
+       320       512    0.0068     2306    48%   yes        
+       320      1024    0.0067     2339    49%   yes        
+       512       128    0.0078     2022    42%   yes        
+       512       256    0.0067     2347    49%   yes           <- the default
+       512       512    0.0065     2413    50%   yes        
+       512      1024    0.0068     2316    48%   yes        
+      1024       128    0.0070     2254    47%   yes        
+      1024       256    0.0065     2425    50%   yes        
+      1024       512    0.0069     2271    47%   yes        
+      1024      1024    0.0073     2148    45%   yes        
+      2048       128    0.0064     2444    51%   yes        
+      2048       256    0.0065     2416    50%   yes        
+      2048       512    0.0069     2273    47%   yes        
+      2048      1024    0.0085     1859    39%   yes        
+      4096       128    0.0070     2264    47%   yes        
+      4096       256    0.0076     2085    43%   yes        
+      4096       512    0.0082     1918    40%   yes        
+      4096      1024    0.0110     1431    30%   yes        
+       132       128    0.0170      929    19%   yes        
+       132       256    0.0109     1442    30%   yes        
+       132       512    0.0080     1978    41%   yes        
+       132      1024    0.0069     2294    48%   yes        
+       264       128    0.0108     1465    30%   yes        
+       264       256    0.0079     1983    41%   yes        
+       264       512    0.0068     2323    48%   yes        
+       264      1024    0.0069     2270    47%   yes        
+    fastest gather  2048 blocks x  128 threads: 0.0064 ms, 2444 GB/s, MBU 51%
+    input: launches_with_the_same_result_val    expected: 40   actual: 40   ok  (line 259)
+
+all tunes done

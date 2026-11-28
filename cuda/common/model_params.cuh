@@ -26,13 +26,13 @@ struct GPT2Config {
     bool linear_bias = true;             // the 4 linears' biases (qkv, attention_out, mlp_up, mlp_down): GPT-2 has
                                          // them; false: none (the LayerNorms keep theirs), as nanochat and Llama
     size_t attention_window = 0;         // the short layers' sliding window: a token sees itself and this many tokens
-                                         // before it (a multiple of 64; model_bf16 and model_8bit, flash attention
-                                         // only); 0: every layer sees the whole row, as GPT-2
-    bool qk_norm = false;                // model_bf16 and model_8bit: each head row of query and key scaled to a root mean
-                                         // square of 1.2 before attention (nanochat's QK-norm, kernels/bf16/qk_norm_bf16.cuh);
-                                         // false: GPT-2's, as it comes out of the qkv linear
-    float logit_softcap = 0.0f;          // model_bf16 and model_8bit: each logit capped to c · tanh(logit / c) before the
-                                         // softmax (nanochat's 15); 0: none, GPT-2's
+                                         // before it (model_bf16 and model_8bit: a multiple of 64, flash attention only;
+                                         // model_fp32: any); 0: every layer sees the whole row, as GPT-2
+    bool qk_norm = false;                // all three models: each head row of query and key scaled to a root mean square
+                                         // of 1.2 before attention (nanochat's QK-norm: kernels/fp32/qk_norm.cuh,
+                                         // kernels/bf16/qk_norm_bf16.cuh); false: GPT-2's, as it comes out of the qkv linear
+    float logit_softcap = 0.0f;          // all three models: each logit capped to c · tanh(logit / c) before the softmax
+                                         // (nanochat's 15); 0: none, GPT-2's
 };
 
 /// Gives a layer's sliding window in nanochat's SSSL pattern; 0 means long (the whole row).

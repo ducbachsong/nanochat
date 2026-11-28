@@ -8,8 +8,9 @@ the model to share and use; the checkpoint (master, m, v per GPU) is only for go
 No GPU: it reads the float master params out of the rank files (cuda/helper/checkpoint.cuh's or checkpoint_8bit.cuh's,
 either), joins the ranks' slices in order, which gives every parameter in GPT2Params::shapes' order, cuts them back
 into tensors and names them. A rank file is read a tensor at a time (memory-mapped): the 0.76B-parameter d24 model
-needs no more memory than its largest tensor. The sizes default to train_8bit's and train_bf16's d24 model; a model of
-other sizes needs them given, and a wrong size stops it (the values would not add up).
+needs no more memory than its largest tensor. The sizes default to the d24 model all three trainers train (train_8bit,
+train_bf16, train_fp32); a model of other sizes needs them given, and a wrong size stops it (the values would not add
+up).
 
 model.safetensors (the safetensors format: an 8-byte header length, a JSON header naming each tensor's dtype, shape and
 byte range, then the raw bytes; no Python pickle, so opening it runs no code):
@@ -194,9 +195,10 @@ def main():
     parser.add_argument("--max-seq-len", type=int, default=2048)
     parser.add_argument("--attention-window", type=int, default=512, help="the short layers' window; 0: none")
     parser.add_argument("--linear-bias", type=int, default=0, help="1: the 4 linears have biases")
-    parser.add_argument("--qk-norm", type=int, default=1, help="1: QK-norm before attention (train_8bit's TRAIN_8BIT_QK_NORM, train_bf16's TRAIN_BF16_QK_NORM)")
+    parser.add_argument("--qk-norm", type=int, default=1,
+                        help="1: QK-norm before attention (every trainer's <TRAINER>_QK_NORM, e.g. TRAIN_8BIT_QK_NORM)")
     parser.add_argument("--logit-softcap", type=float, default=15.0,
-                        help="logits capped to c tanh(logit / c) (train_8bit's TRAIN_8BIT_LOGIT_SOFTCAP, train_bf16's TRAIN_BF16_LOGIT_SOFTCAP); 0: none")
+                        help="logits capped to c tanh(logit / c) (every trainer's <TRAINER>_LOGIT_SOFTCAP); 0: none")
     parser.add_argument("--dtype", choices=["bf16", "f32"], default="bf16", help="the weights' dtype in the file")
     parser.add_argument("--tokenizer", default=os.path.join(DATA, "climbmix", "tokenizer.pkl"),
                         help="copied into the folder if it is there")

@@ -1,0 +1,35 @@
+/usr/local/lib/python3.14/dist-packages/torch/include/torch/headeronly/util/BFloat16.h(110): warning #20013-D: calling a constexpr __host__ function("bit_cast") from a __host__ __device__ function("round_to_nearest_even") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+      const uint32_t U32 = c10::bit_cast<uint32_t>(src);
+                           ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/usr/local/lib/python3.14/dist-packages/torch/include/torch/headeronly/util/BFloat16.h(110): warning #20015-D: calling a constexpr __host__ function from a __host__ __device__ function is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+      const uint32_t U32 = c10::bit_cast<uint32_t>(src);
+                                                  ^
+
+cuda/tests/bf16/prod/../../../kernels/bf16/wgmma_matmul_bf16.cuh(539): warning #1444-D: function "cuda::device::experimental::__4::fence_proxy_async_shared_cta" was declared deprecated ("Use cuda::ptx::fence_proxy_async instead")
+          cde::fence_proxy_async_shared_cta();
+               ^
+/usr/local/cuda-13.4/targets/x86_64-linux/include/cccl/cuda/barrier(264): note #3287-D: because of a "deprecated" attribute
+  __attribute__((deprecated("Use cuda::ptx::fence_proxy_async instead"))) 
+                 ^
+          detected during:
+            instantiation of "void wgmma_matmul_bf16_launch<LEFT_TURNED,RIGHT_TURNED,EPILOGUE,COLUMNS,STAGES,ROW_GROUPS,CLUSTER>(size_t, int, const CUtensorMap &, const CUtensorMap &, const CUtensorMap &, const CUtensorMap &, nv_bfloat16 *, const nv_bfloat16 *, int, int, int, __nv_bool, const EPILOGUE &, int, int, float *) [with LEFT_TURNED=false, RIGHT_TURNED=false, EPILOGUE=WgmmaMatmulBf16Store, COLUMNS=256, STAGES=3, ROW_GROUPS=2, CLUSTER=1]" at line 267
+            instantiation of "void wgmma_matmul_bf16_at<ROW_GROUPS,COLUMNS,STAGES,CLUSTER,EPILOGUE>(const Tensor &, const Tensor &, const Tensor &, const Tensor &, __nv_bool, __nv_bool, __nv_bool, const EPILOGUE &, int, int, int, int) [with ROW_GROUPS=2, COLUMNS=256, STAGES=3, CLUSTER=1, EPILOGUE=WgmmaMatmulBf16Store]" at line 143 of cuda/tests/bf16/prod/test_attention_output_input_grad_bf16.cu
+
+cuda/tests/bf16/prod/../../../kernels/bf16/wgmma_matmul_bf16.cuh(489): warning #177-D: variable "STAGED_FLOATS" was declared but never referenced
+      constexpr int STAGED_FLOATS = 32 * STAGED_ROW_FLOATS;
+                    ^
+          detected during:
+            instantiation of "void wgmma_matmul_bf16_launch<LEFT_TURNED,RIGHT_TURNED,EPILOGUE,COLUMNS,STAGES,ROW_GROUPS,CLUSTER>(size_t, int, const CUtensorMap &, const CUtensorMap &, const CUtensorMap &, const CUtensorMap &, nv_bfloat16 *, const nv_bfloat16 *, int, int, int, __nv_bool, const EPILOGUE &, int, int, float *) [with LEFT_TURNED=false, RIGHT_TURNED=false, EPILOGUE=WgmmaMatmulBf16Store, COLUMNS=256, STAGES=3, ROW_GROUPS=2, CLUSTER=1]" at line 267
+            instantiation of "void wgmma_matmul_bf16_at<ROW_GROUPS,COLUMNS,STAGES,CLUSTER,EPILOGUE>(const Tensor &, const Tensor &, const Tensor &, const Tensor &, __nv_bool, __nv_bool, __nv_bool, const EPILOGUE &, int, int, int, int) [with ROW_GROUPS=2, COLUMNS=256, STAGES=3, CLUSTER=1, EPILOGUE=WgmmaMatmulBf16Store]" at line 143 of cuda/tests/bf16/prod/test_attention_output_input_grad_bf16.cu
+
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.

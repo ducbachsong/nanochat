@@ -1,0 +1,73 @@
+cuda/tests/common/../../kernels/bf16/attention_flash_bf16.cuh(376): warning #1444-D: function "cuda::device::experimental::__4::cp_async_bulk_tensor_2d_global_to_shared" was declared deprecated ("Use cuda::ptx::cp_async_bulk_tensor instead")
+          cde::cp_async_bulk_tensor_2d_global_to_shared(tile_ptr + box_index_val * (64 * ((int)((32 * 4) / sizeof(nv_bfloat16)))), map_ptr,
+               ^
+/usr/local/cuda-13.4/targets/x86_64-linux/include/cccl/cuda/barrier(125): note #3287-D: because of a "deprecated" attribute
+  __attribute__((deprecated("Use cuda::ptx::cp_async_bulk_tensor instead"))) 
+                 ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+cuda/tests/common/../../kernels/bf16/attention_flash_bf16.cuh(541): warning #1444-D: function "cuda::device::experimental::__4::fence_proxy_async_shared_cta" was declared deprecated ("Use cuda::ptx::fence_proxy_async instead")
+          cde::fence_proxy_async_shared_cta();
+               ^
+/usr/local/cuda-13.4/targets/x86_64-linux/include/cccl/cuda/barrier(264): note #3287-D: because of a "deprecated" attribute
+  __attribute__((deprecated("Use cuda::ptx::fence_proxy_async instead"))) 
+                 ^
+
+cuda/tests/common/../../kernels/bf16/attention_bf16.cuh(501): warning #1444-D: function "cuda::device::experimental::__4::fence_proxy_async_shared_cta" was declared deprecated ("Use cuda::ptx::fence_proxy_async instead")
+          cde::fence_proxy_async_shared_cta();
+               ^
+/usr/local/cuda-13.4/targets/x86_64-linux/include/cccl/cuda/barrier(264): note #3287-D: because of a "deprecated" attribute
+  __attribute__((deprecated("Use cuda::ptx::fence_proxy_async instead"))) 
+                 ^
+
+cuda/tests/common/../../kernels/bf16/attention_bf16.cuh(594): warning #1444-D: function "cuda::device::experimental::__4::cp_async_bulk_tensor_2d_global_to_shared" was declared deprecated ("Use cuda::ptx::cp_async_bulk_tensor instead")
+      cde::cp_async_bulk_tensor_2d_global_to_shared(
+           ^
+/usr/local/cuda-13.4/targets/x86_64-linux/include/cccl/cuda/barrier(125): note #3287-D: because of a "deprecated" attribute
+  __attribute__((deprecated("Use cuda::ptx::cp_async_bulk_tensor instead"))) 
+                 ^
+          detected during instantiation of "void attention_product_kernel<LEFT_TURNED,RIGHT_TURNED>(CUtensorMap, CUtensorMap, nv_bfloat16 *, AttentionStrides, AttentionStrides, AttentionStrides, int, int, int, int, float, AttentionProductMask) [with LEFT_TURNED=false, RIGHT_TURNED=false]" at line 412
+
+cuda/tests/common/../../kernels/bf16/attention_bf16.cuh(598): warning #1444-D: function "cuda::device::experimental::__4::cp_async_bulk_tensor_2d_global_to_shared" was declared deprecated ("Use cuda::ptx::cp_async_bulk_tensor instead")
+      cde::cp_async_bulk_tensor_2d_global_to_shared(
+           ^
+/usr/local/cuda-13.4/targets/x86_64-linux/include/cccl/cuda/barrier(125): note #3287-D: because of a "deprecated" attribute
+  __attribute__((deprecated("Use cuda::ptx::cp_async_bulk_tensor instead"))) 
+                 ^
+          detected during instantiation of "void attention_product_kernel<LEFT_TURNED,RIGHT_TURNED>(CUtensorMap, CUtensorMap, nv_bfloat16 *, AttentionStrides, AttentionStrides, AttentionStrides, int, int, int, int, float, AttentionProductMask) [with LEFT_TURNED=false, RIGHT_TURNED=false]" at line 412
+
+cuda/tests/common/../../kernels/bf16/attention_flash_bf16.cuh(806): warning #1444-D: function "cuda::device::experimental::__4::fence_proxy_async_shared_cta" was declared deprecated ("Use cuda::ptx::fence_proxy_async instead")
+          cde::fence_proxy_async_shared_cta();
+               ^
+/usr/local/cuda-13.4/targets/x86_64-linux/include/cccl/cuda/barrier(264): note #3287-D: because of a "deprecated" attribute
+  __attribute__((deprecated("Use cuda::ptx::fence_proxy_async instead"))) 
+                 ^
+          detected during instantiation of "void attention_bf16_flash_backward(const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Tensor &, int, size_t, const AttentionFlashQkvGrad8bit *) [with KEY_GRAD_STAGES=2, QUERY_GRAD_STAGES=2]" at line 282 of cuda/tests/common/../../model_bf16.cuh
+
+cuda/tests/common/../../kernels/bf16/attention_flash_bf16.cuh(825): warning #1444-D: function "cuda::device::experimental::__4::cp_async_bulk_global_to_shared" was declared deprecated ("Use cuda::ptx::cp_async_bulk instead")
+          cde::cp_async_bulk_global_to_shared(set_rows_ptr, logsumexp_ptr + first_row_index_val, 64 * sizeof(float),
+               ^
+/usr/local/cuda-13.4/targets/x86_64-linux/include/cccl/cuda/barrier(73): note #3287-D: because of a "deprecated" attribute
+  __attribute__((deprecated("Use cuda::ptx::cp_async_bulk instead"))) 
+                 ^
+          detected during instantiation of "void attention_bf16_flash_backward(const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Tensor &, int, size_t, const AttentionFlashQkvGrad8bit *) [with KEY_GRAD_STAGES=2, QUERY_GRAD_STAGES=2]" at line 282 of cuda/tests/common/../../model_bf16.cuh
+
+cuda/tests/common/../../kernels/bf16/attention_flash_bf16.cuh(827): warning #1444-D: function "cuda::device::experimental::__4::cp_async_bulk_global_to_shared" was declared deprecated ("Use cuda::ptx::cp_async_bulk instead")
+          cde::cp_async_bulk_global_to_shared(set_rows_ptr + 64, row_dot_ptr + first_row_index_val,
+               ^
+/usr/local/cuda-13.4/targets/x86_64-linux/include/cccl/cuda/barrier(73): note #3287-D: because of a "deprecated" attribute
+  __attribute__((deprecated("Use cuda::ptx::cp_async_bulk instead"))) 
+                 ^
+          detected during instantiation of "void attention_bf16_flash_backward(const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Tensor &, int, size_t, const AttentionFlashQkvGrad8bit *) [with KEY_GRAD_STAGES=2, QUERY_GRAD_STAGES=2]" at line 282 of cuda/tests/common/../../model_bf16.cuh
+
+cuda/tests/common/../../kernels/bf16/attention_flash_bf16.cuh(1049): warning #1444-D: function "cuda::device::experimental::__4::fence_proxy_async_shared_cta" was declared deprecated ("Use cuda::ptx::fence_proxy_async instead")
+          cde::fence_proxy_async_shared_cta();
+               ^
+/usr/local/cuda-13.4/targets/x86_64-linux/include/cccl/cuda/barrier(264): note #3287-D: because of a "deprecated" attribute
+  __attribute__((deprecated("Use cuda::ptx::fence_proxy_async instead"))) 
+                 ^
+          detected during instantiation of "void attention_bf16_flash_backward(const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Tensor &, int, size_t, const AttentionFlashQkvGrad8bit *) [with KEY_GRAD_STAGES=2, QUERY_GRAD_STAGES=2]" at line 282 of cuda/tests/common/../../model_bf16.cuh
+
+ptxas info    : (C7517) wgmma.wait_group is injected in around line 115664 by compiler to allow use of registers defined by GMMA in function '_Z38attention_bf16_flash_query_grad_kernelILi2ELb1EEv14CUtensorMap_stS0_P13__nv_bfloat16PKfS4_iifi25AttentionFlashQkvGrad8bit'
+ptxas info    : (C7517) wgmma.wait_group is injected in around line 110559 by compiler to allow use of registers defined by GMMA in function '_Z38attention_bf16_flash_query_grad_kernelILi2ELb0EEv14CUtensorMap_stS0_P13__nv_bfloat16PKfS4_iifi25AttentionFlashQkvGrad8bit'

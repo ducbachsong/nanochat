@@ -1,0 +1,87 @@
+log: logs/tests/test_wgmma_matmul_8bit_2026-11-28_115127.log
+
+matches_pytorch_on_gpt2_qkv
+    rows 4096, columns 2304, sum_length 768, bias
+
+rounded_matmul_matches_pytorch
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00341045   ok  (line 141)
+
+matches_pytorch_on_gpt2_attention_output
+    rows 4096, columns 768, sum_length 768, bias
+
+rounded_matmul_matches_pytorch
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00249154   ok  (line 141)
+
+matches_pytorch_on_gpt2_mlp_up
+    rows 4096, columns 3072, sum_length 768, bias
+
+rounded_matmul_matches_pytorch
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.0036169   ok  (line 141)
+
+matches_pytorch_on_gpt2_mlp_down
+    rows 4096, columns 768, sum_length 3072, bias
+
+rounded_matmul_matches_pytorch
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00288895   ok  (line 141)
+
+matches_pytorch_on_gpt2_head
+    rows 4096, columns 50304, sum_length 768
+
+rounded_matmul_matches_pytorch
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.0036074   ok  (line 141)
+
+matches_pytorch_on_gpt2_qkv_weight_grad
+    rows 2304, columns 768, sum_length 4096
+
+rounded_matmul_matches_pytorch
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00302438   ok  (line 141)
+
+matches_pytorch_with_sizes_no_tile_divides
+    rows 100, columns 200, sum_length 144, bias
+
+rounded_matmul_matches_pytorch
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00263386   ok  (line 141)
+
+a_long_sum_matches_pytorch_on_gpt2_head_input_grad
+    rows 256, columns 768, sum_length 50304
+
+rounded_matmul_matches_pytorch
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00230023   ok  (line 141)
+
+a_long_sum_matches_pytorch_on_a_weight_grad_of_64_rows
+    rows 768, columns 768, sum_length 65536
+
+rounded_matmul_matches_pytorch
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00322955   ok  (line 141)
+
+every_promotion_stays_near_pytorch_on_a_long_sum
+    never moved (0): largest difference 0.01519 of the largest value
+    moved every 1 steps:
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00333623   ok  (line 242)
+    moved every 2 steps:
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00333623   ok  (line 242)
+    moved every 4 steps:
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00333623   ok  (line 242)
+    moved every 8 steps:
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00333623   ok  (line 242)
+    moved every 16 steps:
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00401238   ok  (line 242)
+
+stays_near_pytorch_on_the_values_before_rounding
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.1   actual: 0.0378213   ok  (line 259)
+
+times_the_identity_gives_right_turned_round
+    input: torch::equal(pytorch_copy_of(output_tensor), right_val.turned_back().t().contiguous()) expected: true   actual: true   ok  (line 279)
+
+zero_left_gives_the_bias_in_every_row
+    input: torch::equal(pytorch_copy_of(output_tensor), expected_tensor) expected: true   actual: true   ok  (line 296)
+
+add_onto_adds_to_what_output_holds
+    input: torch::equal(pytorch_copy_of(output_tensor), expected_tensor) expected: true   actual: true   ok  (line 315)
+
+the_kernel_fits_its_block
+    wgmma_matmul_8bit_kernel: 76 registers per thread, largest block 128 threads, 0 bytes local memory, 16392 bytes shared memory
+    input: attributes_val.maxThreadsPerBlock >= HARDWARE_WARPGROUP_THREADS expected: true   actual: true   ok  (line 332)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 333)
+
+all tests passed

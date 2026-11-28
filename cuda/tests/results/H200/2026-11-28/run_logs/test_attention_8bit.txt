@@ -1,0 +1,110 @@
+log: logs/tests/test_attention_8bit_2026-11-28_115120.log
+
+needs_its_head_size_whole_tiles_and_an_h100
+    input: attention_8bit_fits(1000, FLASH_HEAD_SIZE) expected: false   actual: false   ok  (line 248)
+    input: attention_8bit_fits(GPT2_SEQ_LEN, FLASH_HEAD_SIZE / 2) expected: false   actual: false   ok  (line 249)
+    input: attention_8bit_fits(GPT2_SEQ_LEN, FLASH_HEAD_SIZE) expected: true   actual: true   ok  (line 250)
+
+each_row_s_scale_is_a_power_of_2_that_fits_448
+    input: (log2_tensor != log2_tensor.round()).sum().item<int64_t>() expected: 0   actual: 0   ok  (line 277)
+    input: (nonzero_tensor & ((ratio_tensor <= 224.0) | (ratio_tensor > HARDWARE_E4M3_LARGEST))).sum().item<int64_t>() expected: 0   actual: 0   ok  (line 278)
+    input: (~nonzero_tensor).sum().item<int64_t>() expected: 54   actual: 54   ok  (line 279)
+    input: (~nonzero_tensor & (scales_tensor != 1.0)).sum().item<int64_t>() expected: 0   actual: 0   ok  (line 280)
+
+rounding_matches_pytorch_s_float8
+    input: torch::equal(pytorch_copy_of(mine_val.qkv_rounded_tensor), pytorch_rounded_qkv(mine_val)) expected: true   actual: true   ok  (line 299)
+
+matches_pytorch_on_the_rounded_values
+    input: relative_difference_on_gpu(mine_val.output_tensor, pytorch_val.output_tensor) expected: 0 +/- 0.02   actual: 0.00279479   ok  (line 327)
+    input: relative_difference_on_gpu(mine_val.logsumexp_tensor, pytorch_val.logsumexp_tensor) expected: 0 +/- 0.02   actual: 8.78979e-05   ok  (line 328)
+    input: relative_difference_on_gpu(mine_val.qkv_grad_tensor, pytorch_val.qkv_tensor.grad()) expected: 0 +/- 0.05   actual: 0.00326095   ok  (line 329)
+    input: relative_difference_on_gpu(mine_val.output_tensor, pytorch_val.output_tensor) expected: 0 +/- 0.02   actual: 0.00202054   ok  (line 327)
+    input: relative_difference_on_gpu(mine_val.logsumexp_tensor, pytorch_val.logsumexp_tensor) expected: 0 +/- 0.02   actual: 0.00012871   ok  (line 328)
+    input: relative_difference_on_gpu(mine_val.qkv_grad_tensor, pytorch_val.qkv_tensor.grad()) expected: 0 +/- 0.05   actual: 0.0031482   ok  (line 329)
+    input: relative_difference_on_gpu(mine_val.output_tensor, pytorch_val.output_tensor) expected: 0 +/- 0.02   actual: 0.00196308   ok  (line 327)
+    input: relative_difference_on_gpu(mine_val.logsumexp_tensor, pytorch_val.logsumexp_tensor) expected: 0 +/- 0.02   actual: 9.88006e-05   ok  (line 328)
+    input: relative_difference_on_gpu(mine_val.qkv_grad_tensor, pytorch_val.qkv_tensor.grad()) expected: 0 +/- 0.05   actual: 0.00256736   ok  (line 329)
+    input: relative_difference_on_gpu(mine_val.output_tensor, pytorch_val.output_tensor) expected: 0 +/- 0.02   actual: 0.0025959   ok  (line 327)
+    input: relative_difference_on_gpu(mine_val.logsumexp_tensor, pytorch_val.logsumexp_tensor) expected: 0 +/- 0.02   actual: 9.60128e-05   ok  (line 328)
+    input: relative_difference_on_gpu(mine_val.qkv_grad_tensor, pytorch_val.qkv_tensor.grad()) expected: 0 +/- 0.05   actual: 0.00267418   ok  (line 329)
+    input: relative_difference_on_gpu(mine_val.output_tensor, pytorch_val.output_tensor) expected: 0 +/- 0.02   actual: 0.0025959   ok  (line 327)
+    input: relative_difference_on_gpu(mine_val.logsumexp_tensor, pytorch_val.logsumexp_tensor) expected: 0 +/- 0.02   actual: 7.95114e-05   ok  (line 328)
+    input: relative_difference_on_gpu(mine_val.qkv_grad_tensor, pytorch_val.qkv_tensor.grad()) expected: 0 +/- 0.05   actual: 0.00371895   ok  (line 329)
+    input: relative_difference_on_gpu(mine_val.output_tensor, pytorch_val.output_tensor) expected: 0 +/- 0.02   actual: 0.0025959   ok  (line 327)
+    input: relative_difference_on_gpu(mine_val.logsumexp_tensor, pytorch_val.logsumexp_tensor) expected: 0 +/- 0.02   actual: 6.77927e-05   ok  (line 328)
+    input: relative_difference_on_gpu(mine_val.qkv_grad_tensor, pytorch_val.qkv_tensor.grad()) expected: 0 +/- 0.05   actual: 0.00373563   ok  (line 329)
+    input: relative_difference_on_gpu(mine_val.output_tensor, pytorch_val.output_tensor) expected: 0 +/- 0.02   actual: 0.00196308   ok  (line 327)
+    input: relative_difference_on_gpu(mine_val.logsumexp_tensor, pytorch_val.logsumexp_tensor) expected: 0 +/- 0.02   actual: 0.000115341   ok  (line 328)
+    input: relative_difference_on_gpu(mine_val.qkv_grad_tensor, pytorch_val.qkv_tensor.grad()) expected: 0 +/- 0.05   actual: 0.002693   ok  (line 329)
+
+window_as_long_as_the_row_changes_nothing
+    input: bytes_of(window_val.output_tensor) == bytes_of(plain_val.output_tensor) expected: true   actual: true   ok  (line 385)
+    input: bytes_of(window_val.logsumexp_tensor) == bytes_of(plain_val.logsumexp_tensor) expected: true   actual: true   ok  (line 386)
+    input: bytes_of(window_val.qkv_grad_tensor) == bytes_of(plain_val.qkv_grad_tensor) expected: true   actual: true   ok  (line 387)
+
+stays_near_pytorch_on_the_values_before_rounding
+    input: relative_difference_on_gpu(mine_val.output_tensor, pytorch_val.output_tensor) expected: 0 +/- 0.1   actual: 0.0518519   ok  (line 407)
+    input: relative_difference_on_gpu(mine_val.qkv_grad_tensor, pytorch_val.qkv_tensor.grad()) expected: 0 +/- 0.15   actual: 0.0325281   ok  (line 408)
+
+backward_writes_over_qkv_grad_the_same_every_time
+    input: (first_tensor == 7.0f).sum().item<int64_t>() expected: 0   actual: 0   ok  (line 428)
+    input: torch::equal(pytorch_copy_of(mine_val.qkv_grad_tensor), first_tensor) expected: true   actual: true   ok  (line 431)
+
+qkv_grad_in_8bit_gives_round_8bit_per_tensors_bits
+    window 0:
+    input: bytes_of(rows_tensor) == bytes_of(reference_rows_tensor) expected: true   actual: true   ok  (line 484)
+    input: bytes_of(turned_tensor) == bytes_of(reference_turned_tensor) expected: true   actual: true   ok  (line 485)
+    input: scale_tensor.tolist()                expected: {0.03125}   actual: {0.03125}   ok  (line 486)
+    input: mine_history_val.largest_tensor.tolist() expected: {5.9375, 5.9375}   actual: {5.9375, 5.9375}   ok  (line 487)
+    input: mine_history_val.calls_val           expected: 2   actual: 2   ok  (line 488)
+    window 128:
+    input: bytes_of(rows_tensor) == bytes_of(reference_rows_tensor) expected: true   actual: true   ok  (line 484)
+    input: bytes_of(turned_tensor) == bytes_of(reference_turned_tensor) expected: true   actual: true   ok  (line 485)
+    input: scale_tensor.tolist()                expected: {0.03125}   actual: {0.03125}   ok  (line 486)
+    input: mine_history_val.largest_tensor.tolist() expected: {5.90625, 5.90625}   actual: {5.90625, 5.90625}   ok  (line 487)
+    input: mine_history_val.calls_val           expected: 2   actual: 2   ok  (line 488)
+
+every_kernel_fits_its_block
+    attention_8bit_round_qkv_kernel: 31 registers per thread, largest block 1024 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 522)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 523)
+    attention_8bit_forward_kernel: 128 registers per thread, largest block 128 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 522)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 523)
+    attention_8bit_turn_back_kernel: 32 registers per thread, largest block 1024 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 522)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 523)
+    attention_bf16_flash_key_grad_kernel, qkv_grad in 8 bits: 226 registers per thread, largest block 128 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 522)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 523)
+    attention_bf16_flash_query_grad_kernel, qkv_grad in 8 bits: 154 registers per thread, largest block 128 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 522)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 523)
+
+any_block_size_gives_the_same_bits
+    input: bytes_of(tensors_val.query_8bit_tensor) == bytes_of(usual_val.query_8bit_tensor) expected: true   actual: true   ok  (line 551)
+    input: bytes_of(tensors_val.key_8bit_tensor) == bytes_of(usual_val.key_8bit_tensor) expected: true   actual: true   ok  (line 552)
+    input: bytes_of(tensors_val.value_8bit_tensor) == bytes_of(usual_val.value_8bit_tensor) expected: true   actual: true   ok  (line 553)
+    input: bytes_of(tensors_val.query_scales_tensor) == bytes_of(usual_val.query_scales_tensor) expected: true   actual: true   ok  (line 554)
+    input: bytes_of(tensors_val.output_tensor) == bytes_of(usual_val.output_tensor) expected: true   actual: true   ok  (line 555)
+    input: bytes_of(tensors_val.qkv_grad_tensor) == bytes_of(usual_val.qkv_grad_tensor) expected: true   actual: true   ok  (line 556)
+    input: bytes_of(tensors_val.query_8bit_tensor) == bytes_of(usual_val.query_8bit_tensor) expected: true   actual: true   ok  (line 551)
+    input: bytes_of(tensors_val.key_8bit_tensor) == bytes_of(usual_val.key_8bit_tensor) expected: true   actual: true   ok  (line 552)
+    input: bytes_of(tensors_val.value_8bit_tensor) == bytes_of(usual_val.value_8bit_tensor) expected: true   actual: true   ok  (line 553)
+    input: bytes_of(tensors_val.query_scales_tensor) == bytes_of(usual_val.query_scales_tensor) expected: true   actual: true   ok  (line 554)
+    input: bytes_of(tensors_val.output_tensor) == bytes_of(usual_val.output_tensor) expected: true   actual: true   ok  (line 555)
+    input: bytes_of(tensors_val.qkv_grad_tensor) == bytes_of(usual_val.qkv_grad_tensor) expected: true   actual: true   ok  (line 556)
+    input: bytes_of(tensors_val.query_8bit_tensor) == bytes_of(usual_val.query_8bit_tensor) expected: true   actual: true   ok  (line 551)
+    input: bytes_of(tensors_val.key_8bit_tensor) == bytes_of(usual_val.key_8bit_tensor) expected: true   actual: true   ok  (line 552)
+    input: bytes_of(tensors_val.value_8bit_tensor) == bytes_of(usual_val.value_8bit_tensor) expected: true   actual: true   ok  (line 553)
+    input: bytes_of(tensors_val.query_scales_tensor) == bytes_of(usual_val.query_scales_tensor) expected: true   actual: true   ok  (line 554)
+    input: bytes_of(tensors_val.output_tensor) == bytes_of(usual_val.output_tensor) expected: true   actual: true   ok  (line 555)
+    input: bytes_of(tensors_val.qkv_grad_tensor) == bytes_of(usual_val.qkv_grad_tensor) expected: true   actual: true   ok  (line 556)
+    input: bytes_of(tensors_val.query_8bit_tensor) == bytes_of(usual_val.query_8bit_tensor) expected: true   actual: true   ok  (line 551)
+    input: bytes_of(tensors_val.key_8bit_tensor) == bytes_of(usual_val.key_8bit_tensor) expected: true   actual: true   ok  (line 552)
+    input: bytes_of(tensors_val.value_8bit_tensor) == bytes_of(usual_val.value_8bit_tensor) expected: true   actual: true   ok  (line 553)
+    input: bytes_of(tensors_val.query_scales_tensor) == bytes_of(usual_val.query_scales_tensor) expected: true   actual: true   ok  (line 554)
+    input: bytes_of(tensors_val.output_tensor) == bytes_of(usual_val.output_tensor) expected: true   actual: true   ok  (line 555)
+    input: bytes_of(tensors_val.qkv_grad_tensor) == bytes_of(usual_val.qkv_grad_tensor) expected: true   actual: true   ok  (line 556)
+
+all tests passed

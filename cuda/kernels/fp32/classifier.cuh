@@ -18,13 +18,15 @@
 // ── forward and backward ──────────────────────────────────────────────────────
 void classifier_forward(const Tensor& losses_tensor, const Tensor& max_of_each_row_tensor,
                         const Tensor& sum_of_each_row_tensor, const Tensor& logits_tensor, const Tensor& targets_tensor,
-                        size_t vocab_size_val, int threads_per_block_val = CLASSIFIER_FORWARD_THREADS_PER_BLOCK);
+                        size_t vocab_size_val, int threads_per_block_val = CLASSIFIER_FORWARD_THREADS_PER_BLOCK,
+                        float softcap_val = 0.0f);
 void classifier_backward(const Tensor& logits_grad_tensor, const Tensor& losses_grad_tensor, const Tensor& logits_tensor,
                          const Tensor& targets_tensor, const Tensor& max_of_each_row_tensor,
                          const Tensor& sum_of_each_row_tensor, size_t vocab_size_val,
-                         int threads_per_block_val = CLASSIFIER_BACKWARD_THREADS_PER_BLOCK);
+                         int threads_per_block_val = CLASSIFIER_BACKWARD_THREADS_PER_BLOCK, float softcap_val = 0.0f);
 
 // ── for both ──────────────────────────────────────────────────────────────────
+__device__ __forceinline__ float classifier_capped(float logit_val, float softcap_val);
 void classifier_check_shapes(const Tensor& losses_tensor, const Tensor& max_of_each_row_tensor,
                              const Tensor& sum_of_each_row_tensor, const Tensor& logits_tensor,
                              const Tensor& targets_tensor, size_t vocab_size_val);
@@ -36,7 +38,7 @@ void classifier_check_shapes(const Tensor& losses_tensor, const Tensor& max_of_e
 template <typename T>
 __global__ void classifier_forward_kernel(float* losses_ptr, float* max_of_each_row_ptr, float* sum_of_each_row_ptr,
                                           const T* logits_ptr, const int* targets_ptr, size_t rows_val,
-                                          size_t vocab_size_val, size_t padded_vocab_size_val);
+                                          size_t vocab_size_val, size_t padded_vocab_size_val, float softcap_val);
 
 /// Writes each row's loss, row_max and row_sum.
 ///
@@ -49,9 +51,12 @@ __global__ void classifier_forward_kernel(float* losses_ptr, float* max_of_each_
 ///   threads_per_block_val    the block size: whole warps, at most HARDWARE_MAX_THREADS_PER_BLOCK; not given:
 ///                            CLASSIFIER_FORWARD_THREADS_PER_BLOCK. Another size adds each row in another order,
 ///                            so the last bits can change.
+///   softcap_val              c > 0: each logit capped to c · tanh(logit / c) before the softmax (row_max and the
+///                            loss are of the capped logits); 0 (not given): none, the same bits as before
 inline void classifier_forward(const Tensor& losses_tensor, const Tensor& max_of_each_row_tensor,
                                const Tensor& sum_of_each_row_tensor, const Tensor& logits_tensor,
-                               const Tensor& targets_tensor, size_t vocab_size_val, int threads_per_block_val) {
+                               const Tensor& targets_tensor, size_t vocab_size_val, int threads_per_block_val,
+                               float softcap_val) {
     // Checks, then launches classifier_forward_kernel, one block per row. The targets are not checked: a target >=
     // vocab_size reads a padding column.
     // 1. check the launch and the tensors; any of them wrong: stop with an error
@@ -64,11 +69,11 @@ inline void classifier_forward(const Tensor& losses_tensor, const Tensor& max_of
         classifier_forward_kernel<<<(int)rows_val, threads_per_block_val>>>(
             losses_tensor.data(), max_of_each_row_tensor.data(), sum_of_each_row_tensor.data(),
             logits_tensor.data_ptr<nv_bfloat16>(), targets_tensor.data_ptr<int>(), rows_val, vocab_size_val,
-            logits_tensor.size(2));
+            logits_tensor.size(2), softcap_val);
     else
         classifier_forward_kernel<<<(int)rows_val, threads_per_block_val>>>(
             losses_tensor.data(), max_of_each_row_tensor.data(), sum_of_each_row_tensor.data(), logits_tensor.data(),
-            targets_tensor.data_ptr<int>(), rows_val, vocab_size_val, logits_tensor.size(2));
+            targets_tensor.data_ptr<int>(), rows_val, vocab_size_val, logits_tensor.size(2), softcap_val);
     cudaCheck(cudaGetLastError());
 }
 
@@ -78,10 +83,11 @@ inline void classifier_forward(const Tensor& losses_tensor, const Tensor& max_of
 ///   logits_ptr, targets_ptr                  as in classifier_forward, logits float or bfloat16 (T)
 ///   rows_val                                 batch_size x seq_len
 ///   vocab_size_val, padded_vocab_size_val    real words, and the row length
+///   softcap_val                              c > 0: every logit read is capped first; 0: none
 template <typename T>
 __global__ void classifier_forward_kernel(float* losses_ptr, float* max_of_each_row_ptr, float* sum_of_each_row_ptr,
                                           const T* logits_ptr, const int* targets_ptr, size_t rows_val,
-                                          size_t vocab_size_val, size_t padded_vocab_size_val) {
+                                          size_t vocab_size_val, size_t padded_vocab_size_val, float softcap_val) {
     // Each thread keeps its largest logit and its sum of exp(logit - largest); when a larger logit comes, the sum
     // is moved onto it: sum · exp(old - new). Then the threads' (max, sum) are put together the same way, across
     // each warp, then across the warps.
@@ -105,10 +111,10 @@ __global__ void classifier_forward_kernel(float* losses_ptr, float* max_of_each_
              row_float4_index_val += blockDim.x) {
             float4 logits_val = read4_as_float(row_logits_ptr + VALUES_PER_FLOAT4 * row_float4_index_val);
             size_t first_column_index_val = row_float4_index_val * VALUES_PER_FLOAT4;
-            float logit0_val = logits_val.x;                                         // always a word
-            float logit1_val = first_column_index_val + 1 < vocab_size_val ? logits_val.y : -FLT_MAX;
-            float logit2_val = first_column_index_val + 2 < vocab_size_val ? logits_val.z : -FLT_MAX;
-            float logit3_val = first_column_index_val + 3 < vocab_size_val ? logits_val.w : -FLT_MAX;
+            float logit0_val = classifier_capped(logits_val.x, softcap_val);         // always a word
+            float logit1_val = first_column_index_val + 1 < vocab_size_val ? classifier_capped(logits_val.y, softcap_val) : -FLT_MAX;
+            float logit2_val = first_column_index_val + 2 < vocab_size_val ? classifier_capped(logits_val.z, softcap_val) : -FLT_MAX;
+            float logit3_val = first_column_index_val + 3 < vocab_size_val ? classifier_capped(logits_val.w, softcap_val) : -FLT_MAX;
             float new_max_val = fmaxf(thread_max_val, fmaxf(fmaxf(logit0_val, logit1_val), fmaxf(logit2_val, logit3_val)));
             thread_sum_val = thread_sum_val * expf(thread_max_val - new_max_val) +   // the sum so far, moved onto the new max
                              expf(logit0_val - new_max_val) + expf(logit1_val - new_max_val) +
@@ -145,7 +151,7 @@ __global__ void classifier_forward_kernel(float* losses_ptr, float* max_of_each_
             }
             // 4. lane 0 writes row_max, row_sum and the loss
             if (lane_index_val == 0) {
-                float target_logit_val = to_float(row_logits_ptr[targets_ptr[row_index_val]]);
+                float target_logit_val = classifier_capped(to_float(row_logits_ptr[targets_ptr[row_index_val]]), softcap_val);
                 max_of_each_row_ptr[row_index_val] = row_max_val;
                 sum_of_each_row_ptr[row_index_val] = row_sum_val;
                 losses_ptr[row_index_val] = logf(row_sum_val) - (target_logit_val - row_max_val);
@@ -161,7 +167,7 @@ template <typename T>
 __global__ void classifier_backward_kernel(T* logits_grad_ptr, const float* losses_grad_ptr, const T* logits_ptr,
                                            const int* targets_ptr, const float* max_of_each_row_ptr,
                                            const float* sum_of_each_row_ptr, size_t rows_val, size_t vocab_size_val,
-                                           size_t padded_vocab_size_val);
+                                           size_t padded_vocab_size_val, float softcap_val);
 
 /// Writes logits_grad (written over, not added).
 ///
@@ -173,10 +179,11 @@ __global__ void classifier_backward_kernel(T* logits_grad_ptr, const float* loss
 ///   threads_per_block_val                            the block size: whole warps, at most HARDWARE_MAX_THREADS_PER_BLOCK;
 ///                                                    not given: CLASSIFIER_BACKWARD_THREADS_PER_BLOCK. Any size
 ///                                                    gives the same bits; only the time changes.
+///   softcap_val                                      the forward's
 inline void classifier_backward(const Tensor& logits_grad_tensor, const Tensor& losses_grad_tensor,
                                 const Tensor& logits_tensor, const Tensor& targets_tensor,
                                 const Tensor& max_of_each_row_tensor, const Tensor& sum_of_each_row_tensor,
-                                size_t vocab_size_val, int threads_per_block_val) {
+                                size_t vocab_size_val, int threads_per_block_val, float softcap_val) {
     // Checks, then launches classifier_backward_kernel. The probs are worked out again from logits, row_max and
     // row_sum, not stored.
     // 1. check the launch and the tensors; any of them wrong: stop with an error
@@ -201,12 +208,12 @@ inline void classifier_backward(const Tensor& logits_grad_tensor, const Tensor& 
         classifier_backward_kernel<<<blocks_val, threads_per_block_val>>>(
             logits_grad_tensor.data_ptr<nv_bfloat16>(), losses_grad_tensor.data(), logits_tensor.data_ptr<nv_bfloat16>(),
             targets_tensor.data_ptr<int>(), max_of_each_row_tensor.data(), sum_of_each_row_tensor.data(), rows_val,
-            vocab_size_val, logits_tensor.size(2));
+            vocab_size_val, logits_tensor.size(2), softcap_val);
     else
         classifier_backward_kernel<<<blocks_val, threads_per_block_val>>>(
             logits_grad_tensor.data(), losses_grad_tensor.data(), logits_tensor.data(), targets_tensor.data_ptr<int>(),
             max_of_each_row_tensor.data(), sum_of_each_row_tensor.data(), rows_val, vocab_size_val,
-            logits_tensor.size(2));
+            logits_tensor.size(2), softcap_val);
     cudaCheck(cudaGetLastError());
 }
 
@@ -220,9 +227,9 @@ template <typename T>
 __global__ void classifier_backward_kernel(T* logits_grad_ptr, const float* losses_grad_ptr, const T* logits_ptr,
                                            const int* targets_ptr, const float* max_of_each_row_ptr,
                                            const float* sum_of_each_row_ptr, size_t rows_val, size_t vocab_size_val,
-                                           size_t padded_vocab_size_val) {
-    // Works out each value's prob again, takes 1 off at the target, and scales by the row's loss grad; padding
-    // gets 0.
+                                           size_t padded_vocab_size_val, float softcap_val) {
+    // Works out each value's prob again (of the capped logit, with a softcap), takes 1 off at the target, and
+    // scales by the row's loss grad; with a softcap, also by the cap's slope 1 - (capped / c)²; padding gets 0.
     size_t thread_index_val = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
     size_t row_float4s_val = padded_vocab_size_val / VALUES_PER_FLOAT4;
     size_t total_float4s_val = rows_val * row_float4s_val;
@@ -243,9 +250,15 @@ __global__ void classifier_backward_kernel(T* logits_grad_ptr, const float* loss
         float grad_list[VALUES_PER_FLOAT4];
         for (int value_index_val = 0; value_index_val < VALUES_PER_FLOAT4; value_index_val++) {
             size_t column_index_val = first_column_index_val + value_index_val;
-            float prob_val = expf(logit_list[value_index_val] - row_max_val) * one_over_row_sum_val;
+            float capped_val = classifier_capped(logit_list[value_index_val], softcap_val);
+            float prob_val = expf(capped_val - row_max_val) * one_over_row_sum_val;
             float one_at_target_val = column_index_val == target_val ? 1.0f : 0.0f;
-            grad_list[value_index_val] = column_index_val < vocab_size_val ? (prob_val - one_at_target_val) * row_loss_grad_val : 0.0f;
+            float grad_val = (prob_val - one_at_target_val) * row_loss_grad_val;
+            if (softcap_val > 0.0f) {                         // back through the cap: tanh' = 1 - tanh²
+                float tanh_val = capped_val / softcap_val;
+                grad_val *= 1.0f - tanh_val * tanh_val;
+            }
+            grad_list[value_index_val] = column_index_val < vocab_size_val ? grad_val : 0.0f;
         }
         // 3. write
         write4_from_float(logits_grad_ptr + VALUES_PER_FLOAT4 * index_val,
@@ -254,6 +267,16 @@ __global__ void classifier_backward_kernel(T* logits_grad_ptr, const float* loss
 }
 
 // ── for both ──────────────────────────────────────────────────────────────────
+
+/// Gives a logit after the softcap, c · tanh(logit / c); no softcap (c 0): the logit itself.
+///
+///   logit_val     the raw logit
+///   softcap_val   c; 0: none
+__device__ __forceinline__ float classifier_capped(float logit_val, float softcap_val) {
+    // Tanhf, not the special function unit's tanh.approx (softmax_loss_bf16's): the float model is the exact
+    // reference. No softcap: the logit itself, untouched.
+    return softcap_val > 0.0f ? softcap_val * tanhf(logit_val / softcap_val) : logit_val;
+}
 
 /// Stops with a message unless the tensors fit.
 ///

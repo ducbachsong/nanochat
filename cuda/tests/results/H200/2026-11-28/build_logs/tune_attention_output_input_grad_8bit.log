@@ -1,0 +1,27 @@
+/usr/local/lib/python3.14/dist-packages/torch/include/torch/headeronly/util/BFloat16.h(110): warning #20013-D: calling a constexpr __host__ function("bit_cast") from a __host__ __device__ function("round_to_nearest_even") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+      const uint32_t U32 = c10::bit_cast<uint32_t>(src);
+                           ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/usr/local/lib/python3.14/dist-packages/torch/include/torch/headeronly/util/BFloat16.h(110): warning #20015-D: calling a constexpr __host__ function from a __host__ __device__ function is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+      const uint32_t U32 = c10::bit_cast<uint32_t>(src);
+                                                  ^
+
+cuda/tests/8bit/prod/tune_attention_output_input_grad_8bit.cu(326): warning #550-D: variable "best_staged_val" was set but never used
+      double best_registers_val = 1e30, best_promotion_val = 1e30, best_staged_val = 1e30;
+                                                                   ^
+
+cuda/tests/8bit/prod/../../../kernels/8bit/prod/attention_output_input_grad_8bit.cuh(867): warning #177-D: variable "column_index_val" was declared but never referenced
+                      int column_index_val = block_first_column_index_val + column_in_square_val;
+                          ^
+          detected during instantiation of "void attention_output_input_grad_8bit_rounded_at<ROW_GROUPS,COLUMNS,STAGES,CLUSTER,PRODUCER_REGISTERS,IN_FLIGHT,PROMOTION_STEPS>(const Tensor &, const AttentionOutputInputGrad8bitCopies &, int, int) [with ROW_GROUPS=2, COLUMNS=128, STAGES=4, CLUSTER=1, PRODUCER_REGISTERS=24, IN_FLIGHT=0, PROMOTION_STEPS=0]" at line 470
+
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.

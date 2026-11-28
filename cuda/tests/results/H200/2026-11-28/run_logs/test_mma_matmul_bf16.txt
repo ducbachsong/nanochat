@@ -1,0 +1,100 @@
+log: logs/tests/test_mma_matmul_bf16_2026-11-28_115150.log
+
+matches_pytorch_on_gpt2_qkv
+    rows 4096, columns 2304, sum_length 768, bias
+
+matmul_matches_pytorch
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00323907   ok  (line 118)
+
+matches_pytorch_on_gpt2_attention_output
+    rows 4096, columns 768, sum_length 768, bias
+
+matmul_matches_pytorch
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00291313   ok  (line 118)
+
+matches_pytorch_on_gpt2_mlp_up
+    rows 4096, columns 3072, sum_length 768, bias
+
+matmul_matches_pytorch
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00314648   ok  (line 118)
+
+matches_pytorch_on_gpt2_mlp_down
+    rows 4096, columns 768, sum_length 3072, bias
+
+matmul_matches_pytorch
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00309246   ok  (line 118)
+
+matches_pytorch_on_gpt2_head
+    rows 4096, columns 50304, sum_length 768
+
+matmul_matches_pytorch
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00317506   ok  (line 118)
+
+matches_pytorch_on_gpt2_qkv_input_grad
+    rows 4096, columns 768, sum_length 2304, right turned
+
+matmul_matches_pytorch
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00195942   ok  (line 118)
+
+matches_pytorch_on_gpt2_qkv_weight_grad
+    rows 2304, columns 768, sum_length 4096, left turned, right turned
+
+matmul_matches_pytorch
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00317834   ok  (line 118)
+
+matches_pytorch_with_sizes_no_tile_divides
+    rows 100, columns 200, sum_length 72, bias
+
+matmul_matches_pytorch
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00322859   ok  (line 118)
+
+matches_pytorch_turned_with_sizes_no_tile_divides
+    rows 104, columns 200, sum_length 72, bias, left turned
+
+matmul_matches_pytorch
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00277657   ok  (line 118)
+
+matches_pytorch_turned_with_sizes_no_tile_divides
+    rows 104, columns 200, sum_length 72, bias, right turned
+
+matmul_matches_pytorch
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.0018793   ok  (line 118)
+
+matches_pytorch_turned_with_sizes_no_tile_divides
+    rows 104, columns 200, sum_length 72, bias, left turned, right turned
+
+matmul_matches_pytorch
+    input: relative_difference_on_gpu(output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00281862   ok  (line 118)
+
+times_the_identity_gives_right_turned_round
+    input: torch::equal(pytorch_copy_of(output_tensor), expected_tensor) expected: true   actual: true   ok  (line 199)
+
+zero_left_gives_the_bias_in_every_row
+    input: torch::equal(pytorch_copy_of(output_tensor), expected_tensor) expected: true   actual: true   ok  (line 215)
+
+add_onto_adds_to_what_output_holds
+    input: torch::equal(pytorch_copy_of(output_tensor), expected_tensor) expected: true   actual: true   ok  (line 233)
+
+turned_tensors_give_the_same_bits
+    left turned, right plain
+    input: torch::equal(pytorch_copy_of(output_tensor), expected_tensor) expected: true   actual: true   ok  (line 262)
+    left plain, right turned
+    input: torch::equal(pytorch_copy_of(output_tensor), expected_tensor) expected: true   actual: true   ok  (line 262)
+    left turned, right turned
+    input: torch::equal(pytorch_copy_of(output_tensor), expected_tensor) expected: true   actual: true   ok  (line 262)
+
+every_kernel_fits_its_block
+    mma_matmul_bf16_kernel<false, false>: 128 registers per thread, largest block 256 threads, 0 bytes local memory, 40960 bytes shared memory
+    input: attributes_val.maxThreadsPerBlock >= MMA_MATMUL_BF16_THREADS_PER_BLOCK expected: true   actual: true   ok  (line 292)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 293)
+    mma_matmul_bf16_kernel<false, true>: 131 registers per thread, largest block 256 threads, 0 bytes local memory, 40960 bytes shared memory
+    input: attributes_val.maxThreadsPerBlock >= MMA_MATMUL_BF16_THREADS_PER_BLOCK expected: true   actual: true   ok  (line 292)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 293)
+    mma_matmul_bf16_kernel<true, false>: 130 registers per thread, largest block 256 threads, 0 bytes local memory, 40960 bytes shared memory
+    input: attributes_val.maxThreadsPerBlock >= MMA_MATMUL_BF16_THREADS_PER_BLOCK expected: true   actual: true   ok  (line 292)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 293)
+    mma_matmul_bf16_kernel<true, true>: 127 registers per thread, largest block 256 threads, 0 bytes local memory, 40960 bytes shared memory
+    input: attributes_val.maxThreadsPerBlock >= MMA_MATMUL_BF16_THREADS_PER_BLOCK expected: true   actual: true   ok  (line 292)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 293)
+
+all tests passed

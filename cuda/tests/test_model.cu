@@ -74,6 +74,17 @@ static GPT2Config two_layer_qk_norm_softcap_config()
     return config_val;
 }
 
+// two_layer_qk_norm_softcap_config's model with a sliding window too, as train_fp32 trains: layer 0 short (a window
+// of 24 over the 64-token rows: not a whole tile, so some rows see nothing in their first tile), layer 1 long (the last
+// layer always is). Float only: bfloat16's flash attention, which the window needs, takes heads of 128.
+#define TEST_ATTENTION_WINDOW 24
+static GPT2Config two_layer_qk_norm_softcap_window_config()
+{
+    GPT2Config config_val = two_layer_qk_norm_softcap_config();
+    config_val.attention_window = TEST_ATTENTION_WINDOW;
+    return config_val;
+}
+
 // ── helpers ───────────────────────────────────────────────────────────────────
 
 /// Gives every parameter's name in GPT2Params::shapes()' order, to print with its check.
@@ -293,8 +304,9 @@ struct GPT2Tensors
 ///   p_list          the 12 parameters in BlockParams::shapes()' order
 ///   num_heads_val   heads
 ///   qk_norm_val     QK-norm on query's and key's head rows before attention (GPT2Config::qk_norm)
+///   window_val      the layer's sliding window (gpt2_attention_window), by a mask; 0: none
 static torch::Tensor pytorch_block_forward(const torch::Tensor &input_tensor, const std::vector<torch::Tensor> &p_list,
-                                           int64_t num_heads_val, bool qk_norm_val = false)
+                                           int64_t num_heads_val, bool qk_norm_val = false, int64_t window_val = 0)
 {
     // Runs the block the plain PyTorch way, as GPT-2's model.py writes it, on PyTorch tensors: from input and the 12
     // parameters in BlockParams::shapes()' order, gives the output. The same as test_block.cu's. A linear bias
@@ -319,9 +331,14 @@ static torch::Tensor pytorch_block_forward(const torch::Tensor &input_tensor, co
         if (!qk_norm_val) return heads_tensor;
         return QK_NORM_BF16_GAIN * heads_tensor * torch::rsqrt(heads_tensor.pow(2).mean(-1, true) + QK_NORM_BF16_EPS);
     };
-    torch::Tensor y_tensor = torch::scaled_dot_product_attention(normed_val(heads_val(parts_list[0])),
-                                                                 normed_val(heads_val(parts_list[1])),
-                                                                 heads_val(parts_list[2]), {}, 0.0, true);
+    // with a window, seen: true where the query (row) sees the key (column): at or before it, at most window_val before
+    torch::Tensor seen_tensor = torch::ones({seq_len_val, seq_len_val}, input_tensor.options().dtype(torch::kBool)).tril();
+    if (window_val > 0) seen_tensor = seen_tensor.triu(-window_val);
+    torch::Tensor query_tensor = normed_val(heads_val(parts_list[0]));
+    torch::Tensor key_tensor = normed_val(heads_val(parts_list[1]));
+    torch::Tensor y_tensor =
+        window_val > 0 ? torch::scaled_dot_product_attention(query_tensor, key_tensor, heads_val(parts_list[2]), seen_tensor, 0.0, false)
+                       : torch::scaled_dot_product_attention(query_tensor, key_tensor, heads_val(parts_list[2]), {}, 0.0, true);
     y_tensor = y_tensor.transpose(1, 2).contiguous().view({batch_size_val, seq_len_val, embed_dim_val});
     torch::Tensor residual2_tensor = input_tensor + torch::linear(y_tensor, p_list[1], p_list[7]);
     // 3. ln2, the MLP, the residual add
@@ -358,7 +375,8 @@ static torch::Tensor pytorch_gpt2_logits(const torch::Tensor &token_ids_tensor, 
         else      // ln1_weight, ln1_bias, qkv_bias, attention_out_bias, ln2_weight, ln2_bias, mlp_up_bias, mlp_down_bias
             block_list.insert(block_list.end(), {vectors_ptr[0], vectors_ptr[1], torch::Tensor(), torch::Tensor(),
                                                  vectors_ptr[2], vectors_ptr[3], torch::Tensor(), torch::Tensor()});
-        x_tensor = pytorch_block_forward(x_tensor, block_list, (int64_t)config_val.num_heads, config_val.qk_norm);
+        x_tensor = pytorch_block_forward(x_tensor, block_list, (int64_t)config_val.num_heads, config_val.qk_norm,
+                                         (int64_t)gpt2_attention_window(config_val, (size_t)layer_index_val));
     }
     // 3. lnf (the last two tensors), then the head: wte, no bias
     x_tensor = torch::layer_norm(x_tensor, {(int64_t)config_val.embed_dim}, p_list[p_list.size() - 2],
@@ -480,6 +498,15 @@ static void forward_and_backward_with_qk_norm_and_softcap_in_bfloat16(void)
     // (query's and key's head rows normed before attention, the logits c · tanh(logit / c) before the loss, both by
     // autograd): the loss, the head's logits (before the cap) and all 20 parameter gradients within BFLOAT16_TOLERANCE.
     forward_and_backward_match_pytorch(__func__, two_layer_qk_norm_softcap_config(), 2, 64, DType::BFloat16, BFLOAT16_TOLERANCE);
+}
+
+static void forward_and_backward_with_qk_norm_softcap_and_window_in_float(void)
+{
+    // Expect: train_fp32's guards on the 2-layer model in float: QK-norm, a logit softcap of TEST_LOGIT_SOFTCAP and a
+    // window of TEST_ATTENTION_WINDOW on layer 0 (GPT2Config::attention_window; layer 1, the last, long). PyTorch's
+    // model the same way (the norm, the cap, the window as a mask, by autograd): the loss, the head's logits (before
+    // the cap) and all 20 parameter gradients within 1e-4.
+    forward_and_backward_match_pytorch(__func__, two_layer_qk_norm_softcap_window_config(), 2, 64, DType::Float32, TOLERANCE);
 }
 
 static void forward_backward_gives_forward_then_backward_in_bfloat16(void)
@@ -764,6 +791,7 @@ int main(void)
     forward_and_backward_in_bfloat16();
     forward_and_backward_with_no_linear_bias_in_bfloat16();
     forward_and_backward_with_qk_norm_and_softcap_in_bfloat16();
+    forward_and_backward_with_qk_norm_softcap_and_window_in_float();
     forward_backward_gives_forward_then_backward_in_bfloat16();
 
     shapes_are_gpt2s_with_the_matrices_first();

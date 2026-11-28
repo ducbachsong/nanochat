@@ -1,0 +1,40 @@
+/usr/local/lib/python3.14/dist-packages/torch/include/torch/headeronly/util/BFloat16.h(110): warning #20013-D: calling a constexpr __host__ function("bit_cast") from a __host__ __device__ function("round_to_nearest_even") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+      const uint32_t U32 = c10::bit_cast<uint32_t>(src);
+                           ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/usr/local/lib/python3.14/dist-packages/torch/include/torch/headeronly/util/BFloat16.h(110): warning #20015-D: calling a constexpr __host__ function from a __host__ __device__ function is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+      const uint32_t U32 = c10::bit_cast<uint32_t>(src);
+                                                  ^
+
+cuda/tests/8bit/../../kernels/8bit/wgmma_matmul_8bit.cuh(149): warning #1444-D: function "cuda::device::experimental::__4::fence_proxy_async_shared_cta" was declared deprecated ("Use cuda::ptx::fence_proxy_async instead")
+          cde::fence_proxy_async_shared_cta();
+               ^
+/usr/local/cuda-13.4/targets/x86_64-linux/include/cccl/cuda/barrier(264): note #3287-D: because of a "deprecated" attribute
+  __attribute__((deprecated("Use cuda::ptx::fence_proxy_async instead"))) 
+                 ^
+          detected during:
+            instantiation of "void wgmma_matmul_8bit(const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Tensor &, __nv_bool, const EPILOGUE &, int) [with EPILOGUE=WgmmaMatmul8bitStore]" at line 113 of cuda/tests/8bit/../../kernels/8bit/linear_8bit.cuh
+            instantiation of "void linear_8bit_forward(const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Linear8bitScratch &, const EPILOGUE &) [with EPILOGUE=WgmmaMatmul8bitStore]" at line 138 of cuda/tests/8bit/test_linear_8bit.cu
+
+cuda/tests/8bit/../../kernels/8bit/wgmma_matmul_8bit.cuh(168): warning #1444-D: function "cuda::device::experimental::__4::cp_async_bulk_tensor_2d_global_to_shared" was declared deprecated ("Use cuda::ptx::cp_async_bulk_tensor instead")
+              cde::cp_async_bulk_tensor_2d_global_to_shared(left_tile_list, &left_map_val, step_first_k_index_val,
+                   ^
+/usr/local/cuda-13.4/targets/x86_64-linux/include/cccl/cuda/barrier(125): note #3287-D: because of a "deprecated" attribute
+  __attribute__((deprecated("Use cuda::ptx::cp_async_bulk_tensor instead"))) 
+                 ^
+          detected during:
+            instantiation of "void wgmma_matmul_8bit(const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Tensor &, __nv_bool, const EPILOGUE &, int) [with EPILOGUE=WgmmaMatmul8bitStore]" at line 113 of cuda/tests/8bit/../../kernels/8bit/linear_8bit.cuh
+            instantiation of "void linear_8bit_forward(const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Linear8bitScratch &, const EPILOGUE &) [with EPILOGUE=WgmmaMatmul8bitStore]" at line 138 of cuda/tests/8bit/test_linear_8bit.cu
+
+cuda/tests/8bit/../../kernels/8bit/wgmma_matmul_8bit.cuh(170): warning #1444-D: function "cuda::device::experimental::__4::cp_async_bulk_tensor_2d_global_to_shared" was declared deprecated ("Use cuda::ptx::cp_async_bulk_tensor instead")
+              cde::cp_async_bulk_tensor_2d_global_to_shared(right_tile_list, &right_map_val, step_first_k_index_val,
+                   ^
+/usr/local/cuda-13.4/targets/x86_64-linux/include/cccl/cuda/barrier(125): note #3287-D: because of a "deprecated" attribute
+  __attribute__((deprecated("Use cuda::ptx::cp_async_bulk_tensor instead"))) 
+                 ^
+          detected during:
+            instantiation of "void wgmma_matmul_8bit(const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Tensor &, __nv_bool, const EPILOGUE &, int) [with EPILOGUE=WgmmaMatmul8bitStore]" at line 113 of cuda/tests/8bit/../../kernels/8bit/linear_8bit.cuh
+            instantiation of "void linear_8bit_forward(const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Linear8bitScratch &, const EPILOGUE &) [with EPILOGUE=WgmmaMatmul8bitStore]" at line 138 of cuda/tests/8bit/test_linear_8bit.cu
+

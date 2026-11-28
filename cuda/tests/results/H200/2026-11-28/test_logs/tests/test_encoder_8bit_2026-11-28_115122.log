@@ -1,0 +1,51 @@
+log: logs/tests/test_encoder_8bit_2026-11-28_115122.log
+
+forward_matches_pytorch_on_the_turned_back_copy
+    input: floats_of(encoded_tensor)            expected: {0.382812, -1.23438, 1.48438, -0.390625, 1.44531, 0.726562, 0.566406, 0.308594, 1.1875, 1.13281, -0.265625, -1.17188, 0.292969, 0.167969, 0, -1.13281, ... (512 values)}   actual: {0.382812, -1.23438, 1.48438, -0.390625, 1.44531, 0.726562, 0.566406, 0.308594, 1.1875, 1.13281, -0.265625, -1.17188, 0.292969, 0.167969, 0, -1.13281, ... (512 values)}   ok  (line 156)
+
+the_copy_is_round_8bit_s
+    input: copy_val.wte_8bit_tensor.equal(rounded_val.wte_8bit_tensor) expected: true   actual: true   ok  (line 181)
+    input: copy_val.wte_scales_tensor.tolist()  expected: {0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.015625, 0.0078125, 0.015625, 0.015625, 0.015625, 0.0078125, 0.0078125, 0.015625, ... (50304 values)}   actual: {0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.015625, 0.0078125, 0.015625, 0.015625, 0.015625, 0.0078125, 0.0078125, 0.015625, ... (50304 values)}   ok  (line 182)
+
+forward_is_within_8_bit_rounding_of_the_bfloat16_encoder_on_gpt2_small_size
+    encoded's largest difference from the bfloat16 encoder: 3.78e-02 of its largest value
+    input: difference_val <= EIGHT_BIT_TOLERANCE expected: true   actual: true   ok  (line 211)
+
+backward_is_the_bfloat16_encoder_s
+    input: floats_of(wpe_grad_tensor)           expected: {4.78125, 1.84375, -0.462891, 1.46875, 2.125, -1.64844, 0.671875, -0.761719, -1.71875, 3.20312, 0.015625, -1.28125, -0.34375, 0.229492, 2.15625, -1.71875, ... (256 values)}   actual: {4.78125, 1.84375, -0.462891, 1.46875, 2.125, -1.64844, 0.671875, -0.761719, -1.71875, 3.20312, 0.015625, -1.28125, -0.34375, 0.229492, 2.15625, -1.71875, ... (256 values)}   ok  (line 245)
+    input: floats_of(wte_grad_tensor)           expected: {1.01562, 1.9375, -0.691406, -0.0262451, -0.386719, -0.550781, 0.237305, 0.828125, 0.539062, -0.404297, -0.263672, -1.07031, -0.100586, 0.332031, 0.214844, 1.01562, ... (1024 values)}   actual: {1.01562, 1.9375, -0.691406, -0.0262451, -0.386719, -0.550781, 0.237305, 0.828125, 0.539062, -0.404297, -0.263672, -1.07031, -0.100586, 0.332031, 0.214844, 1.01562, ... (1024 values)}   difference: 0.00403226 (at most 0.02)   ok  (line 246)
+    input: floats_of(wte_grad_tensor)           expected: {1.01562, 1.9375, -0.691406, -0.0262451, -0.386719, -0.550781, 0.237305, 0.828125, 0.539062, -0.404297, -0.263672, -1.07031, -0.100586, 0.332031, 0.214844, 1.01562, ... (1024 values)}   actual: {1.01562, 1.9375, -0.691406, -0.0262451, -0.386719, -0.550781, 0.237305, 0.828125, 0.539062, -0.404297, -0.263672, -1.07031, -0.100586, 0.332031, 0.214844, 1.01562, ... (1024 values)}   difference: 0.00251383 (at most 0.02)   ok  (line 247)
+    input: floats_of(wpe_grad_tensor)           expected: {4.78711, 1.84766, -0.462891, 1.4707, 2.11719, -1.64844, 0.673828, -0.761719, -1.71875, 3.20801, 0.015625, -1.27832, -0.342773, 0.229492, 2.14844, -1.7168, ... (256 values)}   actual: {4.78125, 1.84375, -0.462891, 1.46875, 2.125, -1.64844, 0.671875, -0.761719, -1.71875, 3.20312, 0.015625, -1.28125, -0.34375, 0.229492, 2.15625, -1.71875, ... (256 values)}   difference: 0.00200029 (at most 0.02)   ok  (line 248)
+
+forward_reads_whole_numbers_up_to_15_exactly
+    input: copy_val.wte_scales_tensor.tolist()  expected: {0.0625, 0.0625, 0.015625}   actual: {0.0625, 0.0625, 0.015625}   ok  (line 283)
+    input: floats_of(encoded_tensor)            expected: {39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, ... (32 values)}   actual: {39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, ... (32 values)}   ok  (line 284)
+
+forward_rounds_a_value_e4m3_cannot_hold
+    input: copy_val.wte_scales_tensor.tolist()  expected: {1, 4}   actual: {1, 4}   ok  (line 313)
+    input: floats_of(encoded_tensor)            expected: {256, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ... (32 values)}   actual: {256, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ... (32 values)}   ok  (line 314)
+
+the_copy_holds_every_row_of_wte_not_only_the_ones_read
+    input: list_of(turned_back_tensor)          expected: {0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, ... (48 values)}   actual: {0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, ... (48 values)}   ok  (line 338)
+    input: turned_back_tensor.narrow(0, 1, 2).abs().sum().item<float>() > 0.0f expected: true   actual: true   ok  (line 339)
+
+the_gather_fits_a_block_of_encoder_8bit_threads
+    encoder_8bit_forward_kernel: 28 registers per thread, largest block 1024 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= ENCODER_8BIT_THREADS expected: true   actual: true   ok  (line 360)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 361)
+
+any_block_size_gives_the_same_bits
+    input: floats_of(encoded_tensor)            expected: {0.382812, -1.23438, 1.48438, -0.390625, 1.44531, 0.726562, 0.566406, 0.308594, 1.1875, 1.13281, -0.265625, -1.17188, 0.292969, 0.167969, 0, -1.13281, ... (512 values)}   actual: {0.382812, -1.23438, 1.48438, -0.390625, 1.44531, 0.726562, 0.566406, 0.308594, 1.1875, 1.13281, -0.265625, -1.17188, 0.292969, 0.167969, 0, -1.13281, ... (512 values)}   ok  (line 391)
+    input: copy_val.wte_8bit_tensor.equal(usual_copy_val.wte_8bit_tensor) expected: true   actual: true   ok  (line 392)
+    input: copy_val.wte_scales_tensor.tolist()  expected: {0.0078125, 0.0078125, 0.00390625, 0.00390625, 0.00390625, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.00390625, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, ... (64 values)}   actual: {0.0078125, 0.0078125, 0.00390625, 0.00390625, 0.00390625, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.00390625, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, ... (64 values)}   ok  (line 393)
+    input: floats_of(encoded_tensor)            expected: {0.382812, -1.23438, 1.48438, -0.390625, 1.44531, 0.726562, 0.566406, 0.308594, 1.1875, 1.13281, -0.265625, -1.17188, 0.292969, 0.167969, 0, -1.13281, ... (512 values)}   actual: {0.382812, -1.23438, 1.48438, -0.390625, 1.44531, 0.726562, 0.566406, 0.308594, 1.1875, 1.13281, -0.265625, -1.17188, 0.292969, 0.167969, 0, -1.13281, ... (512 values)}   ok  (line 391)
+    input: copy_val.wte_8bit_tensor.equal(usual_copy_val.wte_8bit_tensor) expected: true   actual: true   ok  (line 392)
+    input: copy_val.wte_scales_tensor.tolist()  expected: {0.0078125, 0.0078125, 0.00390625, 0.00390625, 0.00390625, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.00390625, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, ... (64 values)}   actual: {0.0078125, 0.0078125, 0.00390625, 0.00390625, 0.00390625, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.00390625, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, ... (64 values)}   ok  (line 393)
+    input: floats_of(encoded_tensor)            expected: {0.382812, -1.23438, 1.48438, -0.390625, 1.44531, 0.726562, 0.566406, 0.308594, 1.1875, 1.13281, -0.265625, -1.17188, 0.292969, 0.167969, 0, -1.13281, ... (512 values)}   actual: {0.382812, -1.23438, 1.48438, -0.390625, 1.44531, 0.726562, 0.566406, 0.308594, 1.1875, 1.13281, -0.265625, -1.17188, 0.292969, 0.167969, 0, -1.13281, ... (512 values)}   ok  (line 391)
+    input: copy_val.wte_8bit_tensor.equal(usual_copy_val.wte_8bit_tensor) expected: true   actual: true   ok  (line 392)
+    input: copy_val.wte_scales_tensor.tolist()  expected: {0.0078125, 0.0078125, 0.00390625, 0.00390625, 0.00390625, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.00390625, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, ... (64 values)}   actual: {0.0078125, 0.0078125, 0.00390625, 0.00390625, 0.00390625, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.00390625, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, ... (64 values)}   ok  (line 393)
+    input: floats_of(encoded_tensor)            expected: {0.382812, -1.23438, 1.48438, -0.390625, 1.44531, 0.726562, 0.566406, 0.308594, 1.1875, 1.13281, -0.265625, -1.17188, 0.292969, 0.167969, 0, -1.13281, ... (512 values)}   actual: {0.382812, -1.23438, 1.48438, -0.390625, 1.44531, 0.726562, 0.566406, 0.308594, 1.1875, 1.13281, -0.265625, -1.17188, 0.292969, 0.167969, 0, -1.13281, ... (512 values)}   ok  (line 391)
+    input: copy_val.wte_8bit_tensor.equal(usual_copy_val.wte_8bit_tensor) expected: true   actual: true   ok  (line 392)
+    input: copy_val.wte_scales_tensor.tolist()  expected: {0.0078125, 0.0078125, 0.00390625, 0.00390625, 0.00390625, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.00390625, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, ... (64 values)}   actual: {0.0078125, 0.0078125, 0.00390625, 0.00390625, 0.00390625, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.00390625, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, 0.0078125, ... (64 values)}   ok  (line 393)
+
+all tests passed

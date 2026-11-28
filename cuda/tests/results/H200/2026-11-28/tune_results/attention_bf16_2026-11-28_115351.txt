@@ -1,0 +1,73 @@
+log: cuda/tests/results/H200/attention_bf16_2026-11-28_115351.txt
+GPU: NVIDIA H200   compute 9.0   132 SMs   150.1 GB   peak memory bandwidth 4814 GB/s   peak bfloat16 1071 TFLOPS   CUDA 13.4
+
+
+time_20_steps_on_the_model_size
+    average of steps 3..20:   my forward   my backward   PyTorch forward   PyTorch backward
+        ms                         0.707         0.858             0.180              0.493
+    PyTorch takes, against mine:                                    0.25x              0.57x
+    input: relative_difference_on_gpu(mine_val.output_tensor, pytorch_output_tensor.to(torch::kFloat)) expected: 0 +/- 0.02   actual: 0.00413223   ok  (line 218)
+    input: relative_difference_on_gpu(mine_val.qkv_grad_tensor, pytorch_qkv_tensor.grad().to(torch::kFloat)) expected: 0 +/- 0.05   actual: 0.005   ok  (line 220)
+
+time_flash_against_the_steps_and_pytorch
+    average of steps 3..20, ms:   forward   backward   both
+        flash attention             0.144      0.406  0.550
+        the steps                   0.704      0.857  1.562
+        PyTorch (flash)             0.179      0.497  0.676
+    the steps take 2.84x as long as flash attention, PyTorch 1.23x
+    input: totals_list[0] + totals_list[1] < totals_list[2] + totals_list[3] expected: true   actual: true   ok  (line 277)
+    input: relative_difference_on_gpu(flash_val.output_tensor, pytorch_output_tensor.to(torch::kFloat)) expected: 0 +/- 0.02   actual: 0.00103306   ok  (line 278)
+    input: relative_difference_on_gpu(flash_val.qkv_grad_tensor, pytorch_qkv_tensor.grad().to(torch::kFloat)) expected: 0 +/- 0.05   actual: 0.0025   ok  (line 280)
+
+time_each_backward_stage_count
+    backward ms, average of rounds 3..20, {8, 2048} tokens; key_grad's sets down, query_grad's across
+                    1        2        3        4
+    1           0.769    0.778    0.942    0.942
+    2           0.744    0.755    0.918    0.918
+    3           0.927    0.936    1.100    1.100
+    4           0.923    0.933    1.097    1.096
+    fastest: key_grad 2 sets, query_grad 1 sets, 0.744 ms; the default (2, 2) 0.755 ms, 1.01x as long; 1 and 1 0.769 ms
+
+time_each_softmax_kernel_with_other_block_and_thread_counts
+    time in ms:   blocks   threads   rows per warp   forward   backward   same result
+                      40       128             615     7.392      4.253   yes        
+                      40       256             308     3.859      2.252   yes        
+                      40       512             154     2.152      1.331   yes        
+                      40      1024              77     1.423      0.961   yes        
+                      80       128             308     3.781      2.183   yes           <- a T4's pick for the backward, what it launched before
+                      80       256             154     2.015      1.185   yes        
+                      80       512              77     1.131      0.705   yes        
+                      80      1024              39     0.779      0.537   yes        
+                     160       128             154     1.999      1.179   yes        
+                     160       256              77     1.121      0.709   yes        
+                     160       512              39     0.774      0.521   yes        
+                     160      1024              20     0.718      0.507   yes        
+                     320       128              77     1.086      0.674   yes        
+                     320       256              39     0.684      0.478   yes        
+                     320       512              20     0.612      0.441   yes        
+                     320      1024              10     0.529      0.425   yes        
+                     640       128              39     0.649      0.458   yes        
+                     640       256              20     0.544      0.427   yes        
+                     640       512              10     0.513      0.425   yes        
+                     640      1024               5     0.465      0.399   yes        
+                    1280       128              20     0.544      0.410   yes        
+                    1280       256              10     0.521      0.389   yes        
+                    1280       512               5     0.460      0.383   yes        
+                    1280      1024               3     0.425      0.380   yes        
+                   12288       128               2     0.408      0.347   yes        
+                   12288       256               1     0.393      0.339   yes           <- what attention_bf16_forward and _backward launch: one warp per row
+                   12288       512               1     0.397      0.347   yes        
+                   12288      1024               1     0.402      0.379   yes        
+                     132       128             187     2.283      1.346   yes        
+                     132       256              94     1.207      0.736   yes        
+                     132       512              47     0.726      0.474   yes        
+                     132      1024              24     0.487      0.379   yes        
+                     264       128              94     1.200      0.742   yes        
+                     264       256              47     0.722      0.469   yes        
+                     264       512              24     0.491      0.368   yes        
+                     264      1024              12     0.446      0.373   yes        
+    fastest forward    12288 blocks x  256 threads: 0.393 ms
+    fastest backward   12288 blocks x  256 threads: 0.339 ms
+    input: launches_with_the_same_result_val    expected: 36   actual: 36   ok  (line 518)
+
+all tunes done

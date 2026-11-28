@@ -1,0 +1,133 @@
+log: logs/tests/test_round_8bit_2026-11-28_115633.log
+
+each_row_s_scale_is_a_power_of_2_that_fits_448
+    input: (log2_tensor != log2_tensor.round()).sum().item<int64_t>() expected: 0   actual: 0   ok  (line 122)
+    input: (nonzero_tensor & ((ratio_tensor <= 224.0) | (ratio_tensor > HARDWARE_E4M3_LARGEST))).sum().item<int64_t>() expected: 0   actual: 0   ok  (line 123)
+    input: (~nonzero_tensor).sum().item<int64_t>() expected: 1   actual: 1   ok  (line 124)
+    input: scales_tensor[0].item<float>()       expected: 1   actual: 1   ok  (line 125)
+
+rounding_matches_pytorch_s_float8
+    input: torch::equal(matrix_val.turned_back(), expected_tensor) expected: true   actual: true   ok  (line 140)
+
+long_rows_match_pytorch_s_float8
+    {64, 9216}, 0 threads a block (0: picked)
+    input: torch::equal(matrix_val.turned_back(), expected_tensor) expected: true   actual: true   ok  (line 164)
+    input: ((ratio_tensor <= 224.0) | (ratio_tensor > HARDWARE_E4M3_LARGEST)).sum().item<int64_t>() expected: 0   actual: 0   ok  (line 165)
+    {16, 32768}, 256 threads a block (0: picked)
+    input: torch::equal(matrix_val.turned_back(), expected_tensor) expected: true   actual: true   ok  (line 164)
+    input: ((ratio_tensor <= 224.0) | (ratio_tensor > HARDWARE_E4M3_LARGEST)).sum().item<int64_t>() expected: 0   actual: 0   ok  (line 165)
+    {16, 50304}, 0 threads a block (0: picked)
+    input: torch::equal(matrix_val.turned_back(), expected_tensor) expected: true   actual: true   ok  (line 164)
+    input: ((ratio_tensor <= 224.0) | (ratio_tensor > HARDWARE_E4M3_LARGEST)).sum().item<int64_t>() expected: 0   actual: 0   ok  (line 165)
+
+turned_gives_the_bits_of_the_turned_round_matrix_on_gpt2_output_grad
+    input {4096, 2304} turned: rows 2304, row_length 4096
+
+turned_gives_the_bits_of_the_turned_round_matrix
+    input: torch::equal(pytorch_copy_of(turned_val.scales_tensor), pytorch_copy_of(plain_val.scales_tensor)) expected: true   actual: true   ok  (line 188)
+    input: torch::equal(turned_val.turned_back(), plain_val.turned_back()) expected: true   actual: true   ok  (line 189)
+
+turned_gives_the_bits_of_the_turned_round_matrix_with_sizes_no_tile_divides
+    input {208, 72} turned: rows 72, row_length 208
+
+turned_gives_the_bits_of_the_turned_round_matrix
+    input: torch::equal(pytorch_copy_of(turned_val.scales_tensor), pytorch_copy_of(plain_val.scales_tensor)) expected: true   actual: true   ok  (line 188)
+    input: torch::equal(turned_val.turned_back(), plain_val.turned_back()) expected: true   actual: true   ok  (line 189)
+
+rows_and_columns_give_the_bits_of_both_roundings_on_qkv_output_grad
+    input {4096, 2304}: both copies
+
+rows_and_columns_give_the_bits_of_both_roundings
+    input: rows_8bit_tensor.equal(plain_val.rounded_tensor) expected: true   actual: true   ok  (line 230)
+    input: row_scales_tensor.tolist() == plain_val.scales_tensor.tolist() expected: true   actual: true   ok  (line 231)
+    input: columns_8bit_tensor.equal(turned_val.rounded_tensor) expected: true   actual: true   ok  (line 232)
+    input: column_scales_tensor.tolist() == turned_val.scales_tensor.tolist() expected: true   actual: true   ok  (line 233)
+    the row copy alone, then the turned copy alone
+    input: rows_8bit_tensor.equal(plain_val.rounded_tensor) expected: true   actual: true   ok  (line 237)
+    input: row_scales_tensor.tolist() == plain_val.scales_tensor.tolist() expected: true   actual: true   ok  (line 238)
+    input: columns_8bit_tensor.equal(turned_val.rounded_tensor) expected: true   actual: true   ok  (line 240)
+    input: column_scales_tensor.tolist() == turned_val.scales_tensor.tolist() expected: true   actual: true   ok  (line 241)
+
+rows_and_columns_give_the_bits_of_both_roundings_with_sizes_no_tile_divides
+    input {208, 272}: both copies
+
+rows_and_columns_give_the_bits_of_both_roundings
+    input: rows_8bit_tensor.equal(plain_val.rounded_tensor) expected: true   actual: true   ok  (line 230)
+    input: row_scales_tensor.tolist() == plain_val.scales_tensor.tolist() expected: true   actual: true   ok  (line 231)
+    input: columns_8bit_tensor.equal(turned_val.rounded_tensor) expected: true   actual: true   ok  (line 232)
+    input: column_scales_tensor.tolist() == turned_val.scales_tensor.tolist() expected: true   actual: true   ok  (line 233)
+    the row copy alone, then the turned copy alone
+    input: rows_8bit_tensor.equal(plain_val.rounded_tensor) expected: true   actual: true   ok  (line 237)
+    input: row_scales_tensor.tolist() == plain_val.scales_tensor.tolist() expected: true   actual: true   ok  (line 238)
+    input: columns_8bit_tensor.equal(turned_val.rounded_tensor) expected: true   actual: true   ok  (line 240)
+    input: column_scales_tensor.tolist() == turned_val.scales_tensor.tolist() expected: true   actual: true   ok  (line 241)
+
+per_tensor_gives_one_scale_and_pytorch_s_float8
+    input {208, 272}, largest 326.000, scale 1:
+
+check_per_tensor
+    input: (double)copies_val.scale_tensor.tolist()[0] expected: 1   actual: 1   ok  (line 314)
+    input: torch::equal(copies_val.rows_turned_back(), expected_tensor) expected: true   actual: true   ok  (line 315)
+    input: torch::equal(copies_val.columns_turned_back(), expected_tensor) expected: true   actual: true   ok  (line 316)
+    input {4096, 2304}, largest 342.000, scale 1:
+    input: (double)copies_val.scale_tensor.tolist()[0] expected: 1   actual: 1   ok  (line 314)
+    input: torch::equal(copies_val.rows_turned_back(), expected_tensor) expected: true   actual: true   ok  (line 315)
+    input: torch::equal(copies_val.columns_turned_back(), expected_tensor) expected: true   actual: true   ok  (line 316)
+
+per_tensor_with_a_history_takes_the_scale_of_the_tensor_before
+    the first, exact:
+
+check_per_tensor
+    input: (double)copies_val.scale_tensor.tolist()[0] expected: 0.015625   actual: 0.015625   ok  (line 314)
+    input: torch::equal(copies_val.rows_turned_back(), expected_tensor) expected: true   actual: true   ok  (line 315)
+    input: torch::equal(copies_val.columns_turned_back(), expected_tensor) expected: true   actual: true   ok  (line 316)
+    the second, 5 times larger, at the first's scale with its margin:
+    input: (double)copies_val.scale_tensor.tolist()[0] expected: 0.03125   actual: 0.03125   ok  (line 314)
+    input: torch::equal(copies_val.rows_turned_back(), expected_tensor) expected: true   actual: true   ok  (line 315)
+    input: torch::equal(copies_val.columns_turned_back(), expected_tensor) expected: true   actual: true   ok  (line 316)
+    the third, at the second's:
+    input: (double)copies_val.scale_tensor.tolist()[0] expected: 0.125   actual: 0.125   ok  (line 314)
+    input: torch::equal(copies_val.rows_turned_back(), expected_tensor) expected: true   actual: true   ok  (line 315)
+    input: torch::equal(copies_val.columns_turned_back(), expected_tensor) expected: true   actual: true   ok  (line 316)
+    the third again as the same input, exact:
+    input: (double)copies_val.scale_tensor.tolist()[0] expected: 0.015625   actual: 0.015625   ok  (line 314)
+    input: torch::equal(copies_val.rows_turned_back(), expected_tensor) expected: true   actual: true   ok  (line 315)
+    input: torch::equal(copies_val.columns_turned_back(), expected_tensor) expected: true   actual: true   ok  (line 316)
+
+every_kernel_fits_its_block
+    round_8bit_rows_kernel<1>: 30 registers per thread, largest block 1024 threads, 0 bytes local memory, 128 bytes shared memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 410)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 411)
+    round_8bit_rows_kernel<2>: 38 registers per thread, largest block 1024 threads, 0 bytes local memory, 128 bytes shared memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 410)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 411)
+    round_8bit_rows_kernel<4>: 54 registers per thread, largest block 1024 threads, 0 bytes local memory, 128 bytes shared memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 410)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 411)
+    round_8bit_rows_kernel<8>: 86 registers per thread, largest block 640 threads, 0 bytes local memory, 128 bytes shared memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 410)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 411)
+    round_8bit_rows_kernel<16>: 160 registers per thread, largest block 384 threads, 0 bytes local memory, 128 bytes shared memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 410)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 411)
+    round_8bit_largest_kernel: 35 registers per thread, largest block 256 threads, 0 bytes local memory, 8192 bytes shared memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 410)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 411)
+    round_8bit_tile_kernel: 47 registers per thread, largest block 256 threads, 0 bytes local memory, 33280 bytes shared memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 410)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 411)
+    round_8bit_tensor_largest_kernel: 26 registers per thread, largest block 1024 threads, 0 bytes local memory, 0 bytes shared memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 410)
+    input: attributes_val.localSizeBytes        expected: 0   actual: 0   ok  (line 411)
+
+any_block_size_gives_the_same_bits
+    input: torch::equal(RoundedMatrix(values_tensor, false, threads_per_block_val).turned_back(), usual_tensor) expected: true   actual: true   ok  (line 432)
+    input: torch::equal(RoundedMatrix(values_tensor, true, threads_per_block_val).turned_back(), usual_turned_tensor) expected: true   actual: true   ok  (line 433)
+    input: torch::equal(RoundedMatrix(values_tensor, false, threads_per_block_val).turned_back(), usual_tensor) expected: true   actual: true   ok  (line 432)
+    input: torch::equal(RoundedMatrix(values_tensor, true, threads_per_block_val).turned_back(), usual_turned_tensor) expected: true   actual: true   ok  (line 433)
+    input: torch::equal(RoundedMatrix(values_tensor, false, threads_per_block_val).turned_back(), usual_tensor) expected: true   actual: true   ok  (line 432)
+    input: torch::equal(RoundedMatrix(values_tensor, true, threads_per_block_val).turned_back(), usual_turned_tensor) expected: true   actual: true   ok  (line 433)
+    input: torch::equal(RoundedMatrix(values_tensor, false, threads_per_block_val).turned_back(), usual_tensor) expected: true   actual: true   ok  (line 432)
+    input: torch::equal(RoundedMatrix(values_tensor, true, threads_per_block_val).turned_back(), usual_turned_tensor) expected: true   actual: true   ok  (line 433)
+
+all tests passed

@@ -95,13 +95,13 @@ Each step is 524,288 tokens, all GPUs together. `--batch-size` sets the rows per
 
 | Trainer | Params, grads, activations | Matrix products | AdamW state |
 |---|---|---|---|
-| `cuda/train_fp32.cu` | float | float | float |
+| `cuda/train_fp32.cu` | float | float on the CUDA cores, any GPU | float |
 | `cuda/train_bf16.cu` | bfloat16 | bfloat16 on WGMMA | float master params |
 | `cuda/train_8bit.cu` | bfloat16 | FP8 E4M3 on WGMMA, float sums | float master params, m and √v in 8 bits |
 
 In `train_8bit` each product's two sides are rounded to E4M3 just before it, with one scale per tensor taken from its largest values over the last steps (delayed scaling, as Transformer Engine does). Where it can, the rounding happens inside the kernel that writes the tensor, both the copy the forward reads and the turned copy the backward reads, and no bfloat16 copy is kept: the LayerNorms write their outputs in 8 bits, `mlp_up` writes GELU's output, `mlp_down`'s backward writes the gradient into `mlp_up`, and attention's backward writes the gradient into `qkv`. The scales those kernels use start at 1 (as Transformer Engine's do) for the activations; a gradient's first scale is exact, from its own largest value, since its values are far too small for a scale of 1. The 4 linears have no bias, as in nanochat: the 8-bit model stops if asked for one.
 
-`train_8bit` and `train_bf16` also take two of nanochat's guards against attention and the head growing out of range: **QK-norm** (each query and key head row scaled to RMS 1.2 before attention, and in `train_8bit` before it rounds them to E4M3) and a **logit softcap** (`15 · tanh(logit / 15)`). Without them the 8-bit d24 run stopped improving at step ~1,700 and its loss went back up (val 3.92 → 4.16 by step 3,000, with gradient-norm spikes of 10-30); with them, on the same data and schedule, it kept falling (3.21 at step 3,000, 2.846 at the end).
+All three trainers train the same d24 model with sliding-window attention, and take two of nanochat's guards against attention and the head growing out of range: **QK-norm** (each query and key head row scaled to RMS 1.2 before attention, and in `train_8bit` before it rounds them to E4M3) and a **logit softcap** (`15 · tanh(logit / 15)`). `train_fp32` runs them all on the CUDA cores, so it trains on any GPU: its flash attention takes heads of 64 or 128 and any window. Without them the 8-bit d24 run stopped improving at step ~1,700 and its loss went back up (val 3.92 → 4.16 by step 3,000, with gradient-norm spikes of 10-30); with them, on the same data and schedule, it kept falling (3.21 at step 3,000, 2.846 at the end).
 
 ## Tests and tunes
 
@@ -143,10 +143,13 @@ Every kernel has a **test** (`test_<kernel>.cu`: checks its numbers against PyTo
     ├── helper                      # the dataloader, checkpoints, NCCL across GPUs
     ├── kernels
     │   ├── cuda_common.h           # warp and block reductions, the GPU's fixed numbers
-    │   ├── fp32                    # one file per kernel: attention, layer_norm, gelu, adamw, ...
+    │   ├── fp32                    # one file per kernel on the CUDA cores: attention, layer_norm, qk_norm, gelu, ...
+    │   │   └── optimizer           # AdamW in float
     │   ├── bf16                    # the same in bfloat16, plus WGMMA products
+    │   │   ├── optimizer           # AdamW with bfloat16 m and v
     │   │   └── prod                # one kernel per model product, each tuned on its own
-    │   └── 8bit                    # FP8 rounding, 8-bit AdamW, FP8 products
+    │   └── 8bit                    # FP8 rounding, FP8 products
+    │       ├── optimizer           # AdamW, Muon and SGD with their state in 8 bits
     │       └── prod                # the 15 FP8 product kernels: qkv, mlp_up, head, their grads, ...
     └── tests
         ├── common                  # test_helpers.h (ASSERT_EQ, ASSERT_NEAR); the tensor, buffer and NCCL tests

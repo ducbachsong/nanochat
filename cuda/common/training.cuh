@@ -20,7 +20,7 @@ struct TrainConfig {
     size_t batch_size = 64;                  // rows per micro-batch, on each GPU: tune_model's best MFU on an H100 NVL
     size_t seq_len = 1024;                   // tokens per row
     size_t tokens_per_step = 524288;         // all GPUs together: 2^19, GPT-2 small's ~0.5M (GPT-3 paper, llm.c)
-    bool linear_bias = true;                 // the model's 4 linears have biases (GPT2Config::linear_bias); train_bf16 and train_8bit only
+    bool linear_bias = true;                 // the model's 4 linears have biases (GPT2Config::linear_bias); each trainer gives its own default
     int steps = -1;                          // -1: one pass over the train files, 19,073 for 10B tokens
     bool data_ready = false;                 // the run's train tokens must all be on disk before it starts: the GPUs never wait
     size_t data_lead_tokens = 500000000;     // else, with the writer still working: this many there before the first step
@@ -91,7 +91,7 @@ inline void print_usage_and_stop(const char* program, int exit_code, const Train
     printf("  --batch-size N                %zu   rows per micro-batch\n", d.batch_size);
     printf("  --seq-len N                   %zu\n", d.seq_len);
     printf("  --tokens-per-step N           %zu   all GPUs together\n", d.tokens_per_step);
-    printf("  --linear-bias 0|1             %d   the linears' biases (the LayerNorms keep theirs); train_bf16, train_8bit\n",
+    printf("  --linear-bias 0|1             %d   the linears' biases (the LayerNorms keep theirs)\n",
            d.linear_bias ? 1 : 0);
     printf("  --steps N                     one pass over the train files\n");
     printf("  --data-ready 0|1              %d   1: start only with every train token of the run on disk, the writer done\n",

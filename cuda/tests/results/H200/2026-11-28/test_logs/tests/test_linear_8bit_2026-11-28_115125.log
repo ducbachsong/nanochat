@@ -1,0 +1,61 @@
+log: logs/tests/test_linear_8bit_2026-11-28_115125.log
+[W1128 11:51:26.208306904 CublasHandlePool.cpp:410] Warning: Attempting to run cuBLAS, but there was no current CUDA context! Attempting to set the primary context... (function operator())
+
+matches_pytorch_on_qkv_sizes
+    256 rows, in_features 768, out_features 2304, with bias
+
+forward_and_backward_match_pytorch
+    input: relative_difference_on_gpu(output_tensor, copies_output_tensor) expected: 0 +/- 0.01   actual: 0.00291439   ok  (line 163)
+    input: relative_difference_on_gpu(input_grad_tensor, copies_input_grad_tensor) expected: 0 +/- 0.01   actual: 0.00244953   ok  (line 164)
+    input: relative_difference_on_gpu(weight_grad_tensor, copies_weight_grad_tensor) expected: 0 +/- 0.01   actual: 0.00300942   ok  (line 165)
+    input: relative_difference_on_gpu(bias_grad_tensor, pytorch_bias_tensor.grad()) expected: 0 +/- 0.01   actual: 0.0022699   ok  (line 167)
+    input: relative_difference_on_gpu(output_tensor, pytorch_output_tensor) expected: 0 +/- 0.1   actual: 0.0341141   ok  (line 168)
+    input: relative_difference_on_gpu(input_grad_tensor, pytorch_input_tensor.grad()) expected: 0 +/- 0.1   actual: 0.0398349   ok  (line 169)
+    input: relative_difference_on_gpu(weight_grad_tensor, pytorch_weight_tensor.grad()) expected: 0 +/- 0.1   actual: 0.0398636   ok  (line 170)
+
+matches_pytorch_on_sizes_that_do_not_fill_the_squares
+    80 rows, in_features 96, out_features 144, with bias
+
+forward_and_backward_match_pytorch
+    input: relative_difference_on_gpu(output_tensor, copies_output_tensor) expected: 0 +/- 0.01   actual: 0.00300615   ok  (line 163)
+    input: relative_difference_on_gpu(input_grad_tensor, copies_input_grad_tensor) expected: 0 +/- 0.01   actual: 0.00301885   ok  (line 164)
+    input: relative_difference_on_gpu(weight_grad_tensor, copies_weight_grad_tensor) expected: 0 +/- 0.01   actual: 0.00266802   ok  (line 165)
+    input: relative_difference_on_gpu(bias_grad_tensor, pytorch_bias_tensor.grad()) expected: 0 +/- 0.01   actual: 0.00247733   ok  (line 167)
+    input: relative_difference_on_gpu(output_tensor, pytorch_output_tensor) expected: 0 +/- 0.1   actual: 0.0355626   ok  (line 168)
+    input: relative_difference_on_gpu(input_grad_tensor, pytorch_input_tensor.grad()) expected: 0 +/- 0.1   actual: 0.0456147   ok  (line 169)
+    input: relative_difference_on_gpu(weight_grad_tensor, pytorch_weight_tensor.grad()) expected: 0 +/- 0.1   actual: 0.0361698   ok  (line 170)
+
+matches_pytorch_without_bias
+    256 rows, in_features 768, out_features 1008, no bias
+
+forward_and_backward_match_pytorch
+    input: relative_difference_on_gpu(output_tensor, copies_output_tensor) expected: 0 +/- 0.01   actual: 0.00242851   ok  (line 163)
+    input: relative_difference_on_gpu(input_grad_tensor, copies_input_grad_tensor) expected: 0 +/- 0.01   actual: 0.00348689   ok  (line 164)
+    input: relative_difference_on_gpu(weight_grad_tensor, copies_weight_grad_tensor) expected: 0 +/- 0.01   actual: 0.00345347   ok  (line 165)
+    input: relative_difference_on_gpu(output_tensor, pytorch_output_tensor) expected: 0 +/- 0.1   actual: 0.0365852   ok  (line 168)
+    input: relative_difference_on_gpu(input_grad_tensor, pytorch_input_tensor.grad()) expected: 0 +/- 0.1   actual: 0.0367539   ok  (line 169)
+    input: relative_difference_on_gpu(weight_grad_tensor, pytorch_weight_tensor.grad()) expected: 0 +/- 0.1   actual: 0.0406586   ok  (line 170)
+
+identity_weight_gives_back_the_input_in_every_square
+    input: values_of(output_tensor)             expected: {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, ... (53248 values)}   actual: {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, ... (53248 values)}   ok  (line 236)
+    input: values_of(input_grad_tensor)         expected: {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, ... (53248 values)}   actual: {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, ... (53248 values)}   ok  (line 243)
+
+weight_grad_is_output_grad_turned_round_when_input_is_the_identity
+    input: values_of(weight_grad_tensor)        expected: {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, ... (98304 values)}   actual: {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, ... (98304 values)}   ok  (line 274)
+    input: values_of(bias_grad_tensor)          expected: {1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, ... (384 values)}   actual: {1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, ... (384 values)}   ok  (line 275)
+
+backward_writes_input_grad_and_adds_onto_weight_grad_and_bias_grad
+    input: values_of(input_grad_tensor)         expected: {16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, ... (256 values)}   actual: {16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, ... (256 values)}   ok  (line 295)
+    input: values_of(weight_grad_tensor)        expected: {26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, ... (256 values)}   actual: {26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, ... (256 values)}   ok  (line 296)
+    input: values_of(bias_grad_tensor)          expected: {26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26}   actual: {26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26}   ok  (line 297)
+    input: values_of(input_grad_tensor)         expected: {16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, ... (256 values)}   actual: {16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, ... (256 values)}   ok  (line 301)
+    input: values_of(weight_grad_tensor)        expected: {42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, ... (256 values)}   actual: {42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, ... (256 values)}   ok  (line 302)
+    input: values_of(bias_grad_tensor)          expected: {42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42}   actual: {42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42}   ok  (line 303)
+
+whole_numbers_come_out_exact_on_mlp_up_sizes
+    input: values_of(output_tensor)             expected: {768, 768, 768, 768, 768, 768, 768, 768, 768, 768, 768, 768, 768, 768, 768, 768, ... (12582912 values)}   actual: {768, 768, 768, 768, 768, 768, 768, 768, 768, 768, 768, 768, 768, 768, 768, 768, ... (12582912 values)}   ok  (line 325)
+    input: values_of(input_grad_tensor)         expected: {3072, 3072, 3072, 3072, 3072, 3072, 3072, 3072, 3072, 3072, 3072, 3072, 3072, 3072, 3072, 3072, ... (3145728 values)}   actual: {3072, 3072, 3072, 3072, 3072, 3072, 3072, 3072, 3072, 3072, 3072, 3072, 3072, 3072, 3072, 3072, ... (3145728 values)}   ok  (line 333)
+    input: values_of(weight_grad_tensor)        expected: {4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, ... (2359296 values)}   actual: {4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, ... (2359296 values)}   ok  (line 334)
+    input: values_of(bias_grad_tensor)          expected: {4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, ... (3072 values)}   actual: {4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096, ... (3072 values)}   ok  (line 335)
+
+all tests passed
