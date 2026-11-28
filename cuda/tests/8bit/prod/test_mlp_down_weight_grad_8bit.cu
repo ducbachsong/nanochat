@@ -257,6 +257,33 @@ static void every_split_count_matches_pytorch(void)
     }
 }
 
+static void stream_k_matches_pytorch_and_itself(void)
+{
+    // Expect: stream-K (splits MLP_DOWN_WEIGHT_GRAD_8BIT_STREAM_K, clusters of 1, every block at once) at this file's square: output {1536,
+    // 1536} with a sum of 16,384 (the d24 attention_output weight_grad's shape: its squares leave the last round part
+    // full) and {ODD_ROWS, ODD_COLUMNS} with ODD_SUM_LENGTH (fewer squares than blocks: every step shared, pieces of a
+    // step or two), at block orders 1 and 4, added onto random old values: each within 1e-2 of PyTorch's old + the
+    // product, and a second run the same bits (the pieces' sums are added in the same order every run).
+    const size_t sizes_list[][3] = {{1536, 1536, 16384}, {ODD_ROWS, ODD_COLUMNS, ODD_SUM_LENGTH}};
+    print_test_name(__func__);
+    for (const auto &size_val : sizes_list)
+    {
+        Operands operands_val = random_operands(size_val[0], size_val[1], size_val[2], 5);
+        torch::Tensor expected_tensor = pytorch_on_rounded(operands_val);
+        for (int block_rows_per_group_val : {1, 4})
+        {
+            Outputs first_val = fresh_outputs(operands_val, size_val[0], size_val[1]);
+            Outputs second_val = fresh_outputs(operands_val, size_val[0], size_val[1]);
+            mine_at<MLP_DOWN_WEIGHT_GRAD_8BIT_ROW_GROUPS, MLP_DOWN_WEIGHT_GRAD_8BIT_COLUMNS, MLP_DOWN_WEIGHT_GRAD_8BIT_STAGES, 1>(first_val, operands_val, MLP_DOWN_WEIGHT_GRAD_8BIT_STREAM_K, block_rows_per_group_val, 0);
+            mine_at<MLP_DOWN_WEIGHT_GRAD_8BIT_ROW_GROUPS, MLP_DOWN_WEIGHT_GRAD_8BIT_COLUMNS, MLP_DOWN_WEIGHT_GRAD_8BIT_STAGES, 1>(second_val, operands_val, MLP_DOWN_WEIGHT_GRAD_8BIT_STREAM_K, block_rows_per_group_val, 0);
+            printf("    rows %zu, columns %zu, sum_length %zu, stream-K, %d rows a group:\n", size_val[0], size_val[1], size_val[2],
+                   block_rows_per_group_val);
+            ASSERT_NEAR(relative_difference_on_gpu(first_val.output_tensor, expected_tensor), 0.0, BFLOAT16_TOLERANCE);
+            ASSERT_EQ(same_bits(first_val, second_val), true);
+        }
+    }
+}
+
 // ══ part 2: the bits ══════════════════════════════════════════════════════════
 
 /// Runs the product at this file's square at promotion PROMOTION_STEPS, unsplit.
@@ -542,6 +569,7 @@ int main(void)
     matches_pytorch_with_sizes_no_tile_divides();
     matches_pytorch_on_the_bfloat16_values();
     every_split_count_matches_pytorch();
+    stream_k_matches_pytorch_and_itself();
 
     every_promotion_gives_wgmma_matmul_8bits_bits();
     every_square_gives_the_default_bits();

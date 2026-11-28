@@ -12,6 +12,7 @@
 // then the fastest as the #define lines of attention_output_weight_grad_bf16.cuh. Run it on an H100 (compute capability 9.0), built with
 // -arch=sm_90a; the log goes to cuda/tests/results/<GPU>/.
 #include <torch/types.h>              // torch::randn, torch::matmul; before CUDA headers
+#include <string>
 #include <torch/utils.h>              // torch::manual_seed
 #include <vector>
 #include "../../common/test_helpers.h"          // print_test_name
@@ -318,6 +319,14 @@ static int time_each_square(const Product &product_val)
 
 // ══ part 3: order, blocks and cluster ═════════════════════════════════════════
 
+/// Gives a split count as the sweep prints it: "N splits", or "stream-K".
+///
+///   splits_val   a split count, or ATTENTION_OUTPUT_WEIGHT_GRAD_BF16_STREAM_K
+static std::string splits_text(int splits_val)
+{
+    return splits_val == ATTENTION_OUTPUT_WEIGHT_GRAD_BF16_STREAM_K ? std::string("stream-K") : std::to_string(splits_val) + " splits";
+}
+
 /// A launch choice at a square: its cluster, block order, block count and split count.
 struct Choice
 {
@@ -339,6 +348,8 @@ static Choice time_each_choice(const Product &product_val, int square_index_val)
             for (int blocks_val : {0, ATTENTION_OUTPUT_WEIGHT_GRAD_BF16_ONE_A_SQUARE})
                 for (int splits_val : {0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16})
                     choices_list.push_back({cluster_val, block_rows_per_group_val, blocks_val, splits_val});
+    for (int block_rows_per_group_val : {1, 4, 16, 64})                     // stream-K: clusters of 1, every block at once
+        choices_list.push_back({1, block_rows_per_group_val, 0, ATTENTION_OUTPUT_WEIGHT_GRAD_BF16_STREAM_K});
     const Square &square_val = SQUARES_LIST[square_index_val];
     std::vector<double> totals_list(choices_list.size(), 0.0);
     for (int round_index_val = 1; round_index_val <= SWEEP_ROUNDS; round_index_val++)
@@ -361,8 +372,8 @@ static Choice time_each_choice(const Product &product_val, int square_index_val)
     {
         const Choice &choice_val = choices_list[choice_index_val];
         double milliseconds_val = totals_list[choice_index_val] / averaged_val;
-        printf("        clusters of %d, %2d rows a group, %-14s, %2d splits   %8.3f ms   %6.1f TFLOPS\n", choice_val.cluster_val,
-               choice_val.block_rows_per_group_val, choice_val.blocks_val == 0 ? "persistent" : "one a square", choice_val.splits_val,
+        printf("        clusters of %d, %2d rows a group, %-14s, %-9s   %8.3f ms   %6.1f TFLOPS\n", choice_val.cluster_val,
+               choice_val.block_rows_per_group_val, choice_val.blocks_val == 0 ? "persistent" : "one a square", splits_text(choice_val.splits_val).c_str(),
                milliseconds_val, tflops_of(milliseconds_val));
         if (totals_list[choice_index_val] < totals_list[fastest_index_val])
             fastest_index_val = choice_index_val;

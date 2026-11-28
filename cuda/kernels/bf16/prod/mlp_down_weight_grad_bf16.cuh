@@ -21,6 +21,7 @@
 #define MLP_DOWN_WEIGHT_GRAD_BF16_COLUMNS 256                        // a square's columns, its WGMMA's N: 64, 128 or 256
 #define MLP_DOWN_WEIGHT_GRAD_BF16_STAGES 3                           // sets of tiles in shared memory: 1 to MLP_DOWN_WEIGHT_GRAD_BF16_MAX_STAGES
 #define MLP_DOWN_WEIGHT_GRAD_BF16_SPLITS 0                           // splits of the sum: 1, none; 0: chosen at each launch (mlp_down_weight_grad_bf16_auto_splits)
+#define MLP_DOWN_WEIGHT_GRAD_BF16_STREAM_K (-1)                        // as SPLITS (or a launch's splits): stream-K, the full rounds' squares whole and the last round's steps shared by every block (CLUSTER 1, every block at once)
 #define MLP_DOWN_WEIGHT_GRAD_BF16_BLOCK_ROWS_PER_GROUP 16            // rows of squares a group of blocks runs down before the next column (1: row after row)
 #define MLP_DOWN_WEIGHT_GRAD_BF16_CLUSTER 1                          // blocks a cluster, sharing each right tile: 1 (none) or 2
 #define MLP_DOWN_WEIGHT_GRAD_BF16_BLOCKS MLP_DOWN_WEIGHT_GRAD_BF16_ONE_A_SQUARE                           // blocks a launch: 0, as many as the GPU runs at once (persistent); MLP_DOWN_WEIGHT_GRAD_BF16_ONE_A_SQUARE: one a square
@@ -430,7 +431,7 @@ int mlp_down_weight_grad_bf16_auto_splits(size_t rows_val, size_t columns_val, s
 
 // ── for it ────────────────────────────────────────────────────────────────────
 template <int ROW_GROUPS, int COLUMNS, int STAGES, int CLUSTER, bool SPLIT, int PRODUCER_REGISTERS, int IN_FLIGHT, int STAGED_ROWS,
-          int STAGED_ROW_PADDING>
+          int STAGED_ROW_PADDING, bool STREAM_K = false>
 int mlp_down_weight_grad_bf16_blocks_at_once();
 template <int COLUMNS, int STAGED_ROWS, int STAGED_ROW_PADDING>
 __host__ __device__ constexpr size_t mlp_down_weight_grad_bf16_room_bytes();
@@ -439,12 +440,12 @@ constexpr size_t mlp_down_weight_grad_bf16_shared_bytes();
 template <int STAGES, int ROW_GROUPS>
 constexpr size_t mlp_down_weight_grad_bf16_barrier_bytes();
 template <int ROW_GROUPS, int COLUMNS, int STAGES, int CLUSTER, bool SPLIT, int PRODUCER_REGISTERS, int IN_FLIGHT, int STAGED_ROWS,
-          int STAGED_ROW_PADDING>
+          int STAGED_ROW_PADDING, bool STREAM_K = false>
 void mlp_down_weight_grad_bf16_launch(const CUtensorMap& left_map_val, const CUtensorMap& right_map_val, const CUtensorMap& output_map_val,
                 nv_bfloat16* output_ptr, float* split_sums_ptr,
                 size_t rows_val, size_t columns_val, size_t sum_length_val, int splits_val, int block_rows_per_group_val, int blocks_val);
 template <int COLUMNS, int STAGES, int ROW_GROUPS, int CLUSTER, bool SPLIT, int PRODUCER_REGISTERS = MLP_DOWN_WEIGHT_GRAD_BF16_PRODUCER_REGISTERS,
-          int IN_FLIGHT = MLP_DOWN_WEIGHT_GRAD_BF16_IN_FLIGHT, int STAGED_ROWS = MLP_DOWN_WEIGHT_GRAD_BF16_STAGED_ROWS, int STAGED_ROW_PADDING = MLP_DOWN_WEIGHT_GRAD_BF16_STAGED_ROW_PADDING>
+          int IN_FLIGHT = MLP_DOWN_WEIGHT_GRAD_BF16_IN_FLIGHT, int STAGED_ROWS = MLP_DOWN_WEIGHT_GRAD_BF16_STAGED_ROWS, int STAGED_ROW_PADDING = MLP_DOWN_WEIGHT_GRAD_BF16_STAGED_ROW_PADDING, bool STREAM_K = false>
 __global__ void mlp_down_weight_grad_bf16_kernel(const __grid_constant__ CUtensorMap left_map_val, const __grid_constant__ CUtensorMap right_map_val,
                            const __grid_constant__ CUtensorMap output_map_val,
                            nv_bfloat16* output_ptr, float* split_sums_ptr, int rows_val, int columns_val, int sum_length_val,
@@ -470,7 +471,7 @@ inline void mlp_down_weight_grad_bf16(const Tensor& weight_grad_tensor, const Te
 ///
 ///   weight_grad_tensor, output_grad_tensor, input_tensor   as in mlp_down_weight_grad_bf16
 ///   splits_val                  blocks a square's sum is split over (more than the steps: one a step); 0: chosen
-///                               for this GPU (mlp_down_weight_grad_bf16_auto_splits)
+///                               for this GPU (mlp_down_weight_grad_bf16_auto_splits); MLP_DOWN_WEIGHT_GRAD_BF16_STREAM_K: stream-K
 ///   block_rows_per_group_val    the squares' order: rows of squares a group runs down (at least 1)
 ///   blocks_val                  blocks launched: 0, as many as the GPU runs at once; more than the squares: one a square
 ///   sum_threads_per_block_val   the splits' sum's block size; not given: MLP_DOWN_WEIGHT_GRAD_BF16_SPLITS_SUM_THREADS_PER_BLOCK
@@ -499,8 +500,9 @@ inline void mlp_down_weight_grad_bf16_at(const Tensor& weight_grad_tensor, const
         fprintf(stderr, "error: mlp_down_weight_grad_bf16 needs output_grad {..., out}, input {..., in} of output_grad's rows, weight_grad {out, in}\n");
         exit(EXIT_FAILURE);
     }
-    if (block_rows_per_group_val < 1 || splits_val < 0 || blocks_val < 0) {
-        fprintf(stderr, "error: mlp_down_weight_grad_bf16's block_rows_per_group must be 1 or more, splits and blocks 0 or more; got %d, %d and %d\n",
+    if (block_rows_per_group_val < 1 || (splits_val < 0 && splits_val != MLP_DOWN_WEIGHT_GRAD_BF16_STREAM_K) || blocks_val < 0 ||
+        (splits_val == MLP_DOWN_WEIGHT_GRAD_BF16_STREAM_K && CLUSTER != 1)) {
+        fprintf(stderr, "error: mlp_down_weight_grad_bf16's block_rows_per_group must be 1 or more, splits 0 or more (or -1, stream-K, with clusters of 1) and blocks 0 or more; got %d, %d and %d\n",
                 block_rows_per_group_val, splits_val, blocks_val);
         exit(EXIT_FAILURE);
     }
@@ -536,6 +538,26 @@ inline void mlp_down_weight_grad_bf16_at(const Tensor& weight_grad_tensor, const
         mlp_down_weight_grad_bf16_splits_sum_kernel<<<(unsigned)CEIL_DIV(total_stores_val, (size_t)sum_threads_per_block_val), sum_threads_per_block_val>>>(
             output_ptr, split_sums_tensor.data(), rows_val, columns_val, splits_val);
         cudaCheck(cudaGetLastError());
+    } else if (splits_val == MLP_DOWN_WEIGHT_GRAD_BF16_STREAM_K) {
+        // 5. stream-K: every block at once (a square's first piece waits for its later pieces), and the pieces'
+        //    scratch: each block's consumer warpgroups' 64 x COLUMNS float sums, then a flag each; the flags 0 before
+        //    every launch
+        int blocks_at_once_val = mlp_down_weight_grad_bf16_blocks_at_once<ROW_GROUPS, COLUMNS, STAGES, CLUSTER, false, PRODUCER_REGISTERS, IN_FLIGHT, STAGED_ROWS,
+                                                    STAGED_ROW_PADDING, true>();
+        size_t stream_k_blocks_val = blocks_val > 0 ? (size_t)blocks_val : (size_t)blocks_at_once_val;
+        if (stream_k_blocks_val > (size_t)blocks_at_once_val) {
+            fprintf(stderr, "error: mlp_down_weight_grad_bf16 with stream-K runs every block at once: at most %d blocks, got %zu\n", blocks_at_once_val,
+                    stream_k_blocks_val);
+            exit(EXIT_FAILURE);
+        }
+        size_t warpgroups_val = stream_k_blocks_val * ROW_GROUPS;
+        size_t partial_values_val = warpgroups_val * HARDWARE_WGMMA_M * COLUMNS;
+        static Tensor stream_k_tensor;                       // the sums, then the flags (ints, in floats' room)
+        if ((size_t)stream_k_tensor.numel() < partial_values_val + warpgroups_val) stream_k_tensor = Tensor::zeros({partial_values_val + warpgroups_val});
+        cudaCheck(cudaMemsetAsync(stream_k_tensor.data() + partial_values_val, 0, warpgroups_val * sizeof(int)));
+        mlp_down_weight_grad_bf16_launch<ROW_GROUPS, COLUMNS, STAGES, CLUSTER, false, PRODUCER_REGISTERS, IN_FLIGHT, STAGED_ROWS, STAGED_ROW_PADDING, true>(
+            left_map_val, right_map_val, output_map_val, output_ptr, stream_k_tensor.data(), rows_val, columns_val, sum_length_val, MLP_DOWN_WEIGHT_GRAD_BF16_STREAM_K,
+            block_rows_per_group_val, (int)stream_k_blocks_val);
     } else {
         mlp_down_weight_grad_bf16_launch<ROW_GROUPS, COLUMNS, STAGES, CLUSTER, false, PRODUCER_REGISTERS, IN_FLIGHT, STAGED_ROWS, STAGED_ROW_PADDING>(
             left_map_val, right_map_val, output_map_val, output_ptr, nullptr, rows_val, columns_val, sum_length_val, 1,
@@ -576,7 +598,7 @@ inline int mlp_down_weight_grad_bf16_auto_splits(size_t rows_val, size_t columns
 
 /// Gives how many of one kernel's blocks the GPU runs at once.
 template <int ROW_GROUPS, int COLUMNS, int STAGES, int CLUSTER, bool SPLIT, int PRODUCER_REGISTERS, int IN_FLIGHT, int STAGED_ROWS,
-          int STAGED_ROW_PADDING>
+          int STAGED_ROW_PADDING, bool STREAM_K>
 inline int mlp_down_weight_grad_bf16_blocks_at_once() {
     // SMs x the blocks an SM holds. The first time for each kernel, it also asks CUDA to allow the kernel's
     // dynamic shared memory (past the 48 KB a block gets without asking).
@@ -585,7 +607,7 @@ inline int mlp_down_weight_grad_bf16_blocks_at_once() {
     static int blocks_at_once_val = 0;                       // one for each kernel this template makes
     if (blocks_at_once_val == 0) {
         auto kernel_ptr = mlp_down_weight_grad_bf16_kernel<COLUMNS, STAGES, ROW_GROUPS, CLUSTER, SPLIT, PRODUCER_REGISTERS, IN_FLIGHT, STAGED_ROWS,
-                                     STAGED_ROW_PADDING>;
+                                     STAGED_ROW_PADDING, STREAM_K>;
         int device_index_val = 0, total_sms_val = 0, blocks_per_sm_val = 0;
         cudaCheck(cudaFuncSetAttribute(kernel_ptr, cudaFuncAttributeMaxDynamicSharedMemorySize, (int)SHARED_BYTES));
         cudaCheck(cudaGetDevice(&device_index_val));
@@ -633,7 +655,7 @@ constexpr size_t mlp_down_weight_grad_bf16_barrier_bytes() {
 ///   rows_val, columns_val, sum_length_val   the product's sizes
 ///   splits_val, block_rows_per_group_val, blocks_val   as in mlp_down_weight_grad_bf16_at
 template <int ROW_GROUPS, int COLUMNS, int STAGES, int CLUSTER, bool SPLIT, int PRODUCER_REGISTERS, int IN_FLIGHT, int STAGED_ROWS,
-          int STAGED_ROW_PADDING>
+          int STAGED_ROW_PADDING, bool STREAM_K>
 inline void mlp_down_weight_grad_bf16_launch(const CUtensorMap& left_map_val, const CUtensorMap& right_map_val, const CUtensorMap& output_map_val,
                 nv_bfloat16* output_ptr, float* split_sums_ptr,
                        size_t rows_val, size_t columns_val, size_t sum_length_val, int splits_val, int block_rows_per_group_val, int blocks_val) {
@@ -646,16 +668,16 @@ inline void mlp_down_weight_grad_bf16_launch(const CUtensorMap& left_map_val, co
                   "the sets of tiles, the store's room and the barriers fit a block's shared memory");
     // 1. the kernel, and the blocks the GPU runs at once (the first time: its shared memory allowed)
     auto kernel_ptr = mlp_down_weight_grad_bf16_kernel<COLUMNS, STAGES, ROW_GROUPS, CLUSTER, SPLIT, PRODUCER_REGISTERS, IN_FLIGHT, STAGED_ROWS,
-                                 STAGED_ROW_PADDING>;
+                                 STAGED_ROW_PADDING, STREAM_K>;
     int blocks_at_once_val = mlp_down_weight_grad_bf16_blocks_at_once<ROW_GROUPS, COLUMNS, STAGES, CLUSTER, SPLIT, PRODUCER_REGISTERS, IN_FLIGHT, STAGED_ROWS,
-                                                STAGED_ROW_PADDING>();
+                                                STAGED_ROW_PADDING, STREAM_K>();
     // 2. the clusters: a cluster's unit of work is CLUSTER squares one under the other, for one split; the blocks
     //    asked for in whole clusters, at least one, at most one a unit
     size_t total_units_val = CEIL_DIV(columns_val, (size_t)COLUMNS) * CEIL_DIV(rows_val, (size_t)(CLUSTER * ROW_GROUPS * HARDWARE_WGMMA_M)) *
-                             (size_t)splits_val;
+                             (size_t)(splits_val > 0 ? splits_val : 1);
     size_t total_clusters_val = (blocks_val > 0 ? (size_t)blocks_val : (size_t)blocks_at_once_val) / CLUSTER;
     if (total_clusters_val < 1) total_clusters_val = 1;
-    if (total_clusters_val > total_units_val) total_clusters_val = total_units_val;
+    if (splits_val > 0 && total_clusters_val > total_units_val) total_clusters_val = total_units_val;   // stream-K: every block, the squares' steps shared
     unsigned total_blocks_val = (unsigned)(total_clusters_val * CLUSTER);
     // 3. launch; with clusters, by cudaLaunchKernelEx, which takes the cluster's size
     if (CLUSTER == 1) {
@@ -689,7 +711,7 @@ inline void mlp_down_weight_grad_bf16_launch(const CUtensorMap& left_map_val, co
 ///   splits_val                             the splits of the sum (1 when not SPLIT)
 ///   block_rows_per_group_val               the squares' order: rows of units a group runs down
 template <int COLUMNS, int STAGES, int ROW_GROUPS, int CLUSTER, bool SPLIT, int PRODUCER_REGISTERS, int IN_FLIGHT, int STAGED_ROWS,
-          int STAGED_ROW_PADDING>
+          int STAGED_ROW_PADDING, bool STREAM_K>
 __global__ void __launch_bounds__((MLP_DOWN_WEIGHT_GRAD_BF16_PRODUCER_WARPGROUPS + ROW_GROUPS) * HARDWARE_WARPGROUP_THREADS)
 mlp_down_weight_grad_bf16_kernel(const __grid_constant__ CUtensorMap left_map_val, const __grid_constant__ CUtensorMap right_map_val,
            const __grid_constant__ CUtensorMap output_map_val, nv_bfloat16* output_ptr, float* split_sums_ptr, int rows_val, int columns_val, int sum_length_val,
@@ -777,6 +799,10 @@ mlp_down_weight_grad_bf16_kernel(const __grid_constant__ CUtensorMap left_map_va
     int total_unit_columns_val = CEIL_DIV(columns_val, COLUMNS);
     int total_unit_rows_val = CEIL_DIV(rows_val, UNIT_ROWS);
     int units_per_split_val = total_unit_columns_val * total_unit_rows_val;
+    // STREAM_K (launched with splits MLP_DOWN_WEIGHT_GRAD_BF16_STREAM_K): one split, its pieces' float sums and flags in the scratch
+    // split_sums_ptr points at
+    static_assert(!(STREAM_K && SPLIT), "stream-K runs the unsplit kernel");
+    if (STREAM_K) splits_val = 1;
     int total_units_val = units_per_split_val * splits_val;
     int all_steps_val = CEIL_DIV(sum_length_val, MLP_DOWN_WEIGHT_GRAD_BF16_BLOCK_K);
     int units_per_group_val = block_rows_per_group_val * total_unit_columns_val;
@@ -795,6 +821,36 @@ mlp_down_weight_grad_bf16_kernel(const __grid_constant__ CUtensorMap left_map_va
         first_step_index_val = (int)((long long)split_index_val * all_steps_val / splits_val);
         total_steps_val = (int)((long long)(split_index_val + 1) * all_steps_val / splits_val) - first_step_index_val;
     };
+    // the block's pieces of work in order, each (unit, first step, end step) handed to piece_val, the steps counted in
+    // the unit's split (end -1: its last): without stream-K its units whole (cluster + clusters x o); with stream-K the
+    // units of the full rounds whole, then its stretch of the leftover units' steps (block b's: steps b x
+    // block_shared_steps on, of all of them in unit order), cut at the units' edges, as the input_grads' stream-K
+    int whole_units_val = STREAM_K ? total_units_val / total_clusters_val * total_clusters_val : total_units_val;
+    // (without STREAM_K: no shared steps, 0 at compile time, so the walk is the units' loop alone)
+    long long shared_steps_val = STREAM_K ? (long long)(total_units_val - whole_units_val) * all_steps_val : 0;
+    long long block_shared_steps_val = STREAM_K ? (shared_steps_val + total_clusters_val - 1) / total_clusters_val : 0;
+    long long first_shared_step_val = STREAM_K ? (long long)cluster_index_val * block_shared_steps_val : 0;
+    if (first_shared_step_val > shared_steps_val) first_shared_step_val = shared_steps_val;
+    long long end_shared_step_val = first_shared_step_val + block_shared_steps_val;
+    if (end_shared_step_val > shared_steps_val) end_shared_step_val = shared_steps_val;
+    auto for_each_piece_val = [&](auto piece_val) {
+        for (int unit_index_val = cluster_index_val; unit_index_val < whole_units_val; unit_index_val += total_clusters_val)
+            piece_val(unit_index_val, 0, -1);
+        for (long long shared_step_val = first_shared_step_val; shared_step_val < end_shared_step_val;) {
+            int unit_index_val = whole_units_val + (int)(shared_step_val / all_steps_val);
+            int first_step_val = (int)(shared_step_val % all_steps_val);
+            long long left_val = end_shared_step_val - shared_step_val;
+            int end_step_val = left_val < (long long)(all_steps_val - first_step_val) ? first_step_val + (int)left_val : all_steps_val;
+            piece_val(unit_index_val, first_step_val, end_step_val);
+            shared_step_val += end_step_val - first_step_val;
+        }
+    };
+    // stream-K's scratch: each block's consumer warpgroups' float sums (THREAD_SUMS x 128 each, value v of thread t at
+    // v x 128 + t), then a flag each
+    constexpr int THREAD_SUMS = COLUMN_GROUPS * HARDWARE_WGMMA_C_VALUES_PER_THREAD_PER_GROUP;   // a thread's sums: its part of the warpgroup's 64 x COLUMNS
+    float* partials_ptr = STREAM_K ? split_sums_ptr : nullptr;
+    int* flags_ptr = STREAM_K ? reinterpret_cast<int*>(split_sums_ptr + (size_t)total_clusters_val * ROW_GROUPS * THREAD_SUMS * HARDWARE_WARPGROUP_THREADS)
+                                  : nullptr;
 
     if (threadIdx.x < PRODUCER_THREADS) {
         if (MOVE_REGISTERS) mlp_down_weight_grad_bf16_give_registers<PRODUCER_REGISTERS>();   // the whole warpgroup
@@ -806,11 +862,12 @@ mlp_down_weight_grad_bf16_kernel(const __grid_constant__ CUtensorMap left_map_va
         //    corner is (column, row) of the matrix as it sits, turned: (line, k); past the edges TMA gives 0s
         if (threadIdx.x == 0) {
             int walk_step_index_val = 0;
-            for (int unit_index_val = cluster_index_val; unit_index_val < total_units_val; unit_index_val += total_clusters_val) {
+            for_each_piece_val([&](int unit_index_val, int piece_first_step_val, int piece_end_step_val) {
                 int block_first_row_index_val, block_first_column_index_val, split_index_val, first_step_index_val, total_steps_val;
                 place_unit_val(unit_index_val, block_first_row_index_val, block_first_column_index_val, split_index_val, first_step_index_val,
                                total_steps_val);
-                for (int step_index_val = 0; step_index_val < total_steps_val; step_index_val++, walk_step_index_val++) {
+                if (piece_end_step_val < 0) piece_end_step_val = total_steps_val;           // a whole unit: its split's steps
+                for (int step_index_val = piece_first_step_val; step_index_val < piece_end_step_val; step_index_val++, walk_step_index_val++) {
                     int set_index_val = walk_step_index_val % STAGES;
                     int lap_index_val = walk_step_index_val / STAGES;
                     if (lap_index_val > 0)
@@ -836,7 +893,7 @@ mlp_down_weight_grad_bf16_kernel(const __grid_constant__ CUtensorMap left_map_va
                                                                   (uint16_t)((1u << CLUSTER) - 1));
                     }
                 }
-            }
+            });
         }
     } else {
         if (MOVE_REGISTERS) mlp_down_weight_grad_bf16_take_registers<CONSUMER_REGISTERS>();   // the whole warpgroup
@@ -873,16 +930,19 @@ mlp_down_weight_grad_bf16_kernel(const __grid_constant__ CUtensorMap left_map_va
         };
 
         int walk_step_index_val = 0;                                               // steps since the launch, as the producer counts them
-        for (int unit_index_val = cluster_index_val; unit_index_val < total_units_val; unit_index_val += total_clusters_val) {
+        for_each_piece_val([&](int unit_index_val, int piece_first_step_val, int piece_end_step_val) {
             int block_first_row_index_val, block_first_column_index_val, split_index_val, first_step_index_val, total_steps_val;
             place_unit_val(unit_index_val, block_first_row_index_val, block_first_column_index_val, split_index_val, first_step_index_val,
                            total_steps_val);
+            if (piece_end_step_val < 0) piece_end_step_val = total_steps_val;               // a whole unit: its split's steps
+            int piece_steps_val = piece_end_step_val - piece_first_step_val;
+            bool stores_val = !STREAM_K || piece_first_step_val == 0;                   // this piece adds the square onto weight_grad
             int group_first_row_index_val = block_first_row_index_val + row_group_index_val * HARDWARE_WGMMA_M;
             // unsplit: before the walk, the warpgroup's first thread asks TMA for its 64 rows of the old weight_grad,
             // into its room (once TMA has read the room for the unit before), so they come while the tensor cores
             // work; past the edges TMA gives 0s
             if constexpr (!SPLIT)
-                if (warpgroup_first_thread_val) {
+                if (warpgroup_first_thread_val && stores_val) {
                     mlp_down_weight_grad_bf16_store_wait_read();
                     mlp_down_weight_grad_bf16_barrier_expect(&old_barriers_list[row_group_index_val], (uint32_t)(OUTPUT_BOXES * MLP_DOWN_WEIGHT_GRAD_BF16_STORE_BOX_BYTES));
 #pragma unroll
@@ -892,7 +952,7 @@ mlp_down_weight_grad_bf16_kernel(const __grid_constant__ CUtensorMap left_map_va
                                       &old_barriers_list[row_group_index_val]);
                 }
             float sums_list[COLUMN_GROUPS][HARDWARE_WGMMA_C_VALUES_PER_THREAD_PER_GROUP] = {};   // this thread's part of its warpgroup's 64 rows
-            for (int step_index_val = 0; step_index_val < total_steps_val; step_index_val++) {
+            for (int step_index_val = 0; step_index_val < piece_steps_val; step_index_val++) {
                 // a. wait until this step's set is full: its barrier's phase is the set's lap
                 int set_index_val = (walk_step_index_val + step_index_val) % STAGES;
                 mlp_down_weight_grad_bf16_barrier_wait(&full_barriers_list[set_index_val], (uint32_t)(((walk_step_index_val + step_index_val) / STAGES) % 2));
@@ -916,9 +976,49 @@ mlp_down_weight_grad_bf16_kernel(const __grid_constant__ CUtensorMap left_map_va
             }
             // d. the last steps' WGMMAs done, and their sets free: the producer may be filling them for the next unit
             mlp_down_weight_grad_bf16_wgmma_wait<0>();
-            for (int step_index_val = max(total_steps_val - LEFT_RUNNING, 0); step_index_val < total_steps_val; step_index_val++)
+            for (int step_index_val = max(piece_steps_val - LEFT_RUNNING, 0); step_index_val < piece_steps_val; step_index_val++)
                 free_set_val((walk_step_index_val + step_index_val) % STAGES);
-            walk_step_index_val += total_steps_val;
+            walk_step_index_val += piece_steps_val;
+
+            // stream-K. A piece past its square's first step: its float sums into this block's slot of the scratch,
+            // visible to every block, then its flag; the square is added onto weight_grad by the block with its first
+            // piece
+            if constexpr (STREAM_K) if (piece_first_step_val > 0) {
+                float* own_partials_ptr = partials_ptr + ((size_t)cluster_index_val * ROW_GROUPS + row_group_index_val) * THREAD_SUMS * HARDWARE_WARPGROUP_THREADS;
+#pragma unroll
+                for (int group_index_val = 0; group_index_val < COLUMN_GROUPS; group_index_val++)
+#pragma unroll
+                    for (int value_index_val = 0; value_index_val < HARDWARE_WGMMA_C_VALUES_PER_THREAD_PER_GROUP; value_index_val++)
+                        own_partials_ptr[(group_index_val * HARDWARE_WGMMA_C_VALUES_PER_THREAD_PER_GROUP + value_index_val) * HARDWARE_WARPGROUP_THREADS +
+                                         warpgroup_thread_index_val] = sums_list[group_index_val][value_index_val];
+                __threadfence();                                                     // this thread's sums before the flag
+                meet_warpgroup_val();                                                // every thread's
+                if (warpgroup_first_thread_val) atomicExch(flags_ptr + cluster_index_val * ROW_GROUPS + row_group_index_val, 1);
+                return;
+            }
+            //    The square's first piece, ending before its last step: the later pieces' sums added in order, each once
+            //    its block's flag is up (those blocks start their stretch with it; this block ends its stretch with this)
+            if constexpr (STREAM_K) if (piece_end_step_val < total_steps_val) {
+                long long unit_end_shared_step_val = (long long)(unit_index_val - whole_units_val + 1) * all_steps_val;
+                for (int other_block_val = cluster_index_val + 1; other_block_val < total_clusters_val; other_block_val++) {
+                    if ((long long)other_block_val * block_shared_steps_val >= unit_end_shared_step_val) break;   // its stretch starts past this square
+                    int flag_index_val = other_block_val * ROW_GROUPS + row_group_index_val;
+                    if (warpgroup_first_thread_val) {
+                        while (atomicAdd(flags_ptr + flag_index_val, 0) == 0) {
+                        }
+                        __threadfence();                                             // its sums seen after its flag
+                    }
+                    meet_warpgroup_val();
+                    const float* other_partials_ptr = partials_ptr + (size_t)flag_index_val * THREAD_SUMS * HARDWARE_WARPGROUP_THREADS;
+#pragma unroll
+                    for (int group_index_val = 0; group_index_val < COLUMN_GROUPS; group_index_val++)
+#pragma unroll
+                        for (int value_index_val = 0; value_index_val < HARDWARE_WGMMA_C_VALUES_PER_THREAD_PER_GROUP; value_index_val++)
+                            sums_list[group_index_val][value_index_val] += __ldcg(
+                                other_partials_ptr + (group_index_val * HARDWARE_WGMMA_C_VALUES_PER_THREAD_PER_GROUP + value_index_val) *
+                                                         HARDWARE_WARPGROUP_THREADS + warpgroup_thread_index_val);
+                }
+            }
 
             // e. unsplit: the old rows are in the room (every thread waits). Each thread adds its pairs onto the room's
             //    pair at the same place (box b: columns 64 b on, rows of 128 bytes, the 16-byte cell c of row r at c XOR
@@ -957,7 +1057,7 @@ mlp_down_weight_grad_bf16_kernel(const __grid_constant__ CUtensorMap left_map_va
                                       room_ptr + box_index_val * MLP_DOWN_WEIGHT_GRAD_BF16_STORE_BOX_BYTES);
                     mlp_down_weight_grad_bf16_store_commit();
                 }
-                continue;
+                return;
             }
 
             // f. split: the store, STAGED_ROWS of this warpgroup's rows a round, into its split's slice
@@ -995,7 +1095,7 @@ mlp_down_weight_grad_bf16_kernel(const __grid_constant__ CUtensorMap left_map_va
                 }
                 meet_warpgroup_val();                                              // every thread has read the room: the next round may write it
             }
-        }
+        });
     }
 
     // 5. unsplit: the consumers' TMA stores all written before the block leaves

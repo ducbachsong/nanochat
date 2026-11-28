@@ -1,0 +1,590 @@
+log: logs/tests/test_attention_output_weight_grad_8bit_2026-11-28_135810.log
+
+matches_pytorch_on_gpt2_size
+    rows 768, columns 768, sum_length 4096
+
+matches_pytorch_on_the_rounded_values
+    input: relative_difference_on_gpu(outputs_val.output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00365246   ok  (line 215)
+
+matches_pytorch_with_sizes_no_tile_divides
+    rows 208, columns 272, sum_length 1040
+
+matches_pytorch_on_the_rounded_values
+    input: relative_difference_on_gpu(outputs_val.output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00263618   ok  (line 215)
+
+matches_pytorch_on_the_bfloat16_values
+    input: relative_difference_on_gpu(outputs_val.output_tensor, pytorch_on_bf16(operands_val)) expected: 0 +/- 0.1   actual: 0.0368973   ok  (line 240)
+
+every_split_count_matches_pytorch
+    0 splits:
+    input: relative_difference_on_gpu(outputs_val.output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00255587   ok  (line 256)
+    1 splits:
+    input: relative_difference_on_gpu(outputs_val.output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00255587   ok  (line 256)
+    2 splits:
+    input: relative_difference_on_gpu(outputs_val.output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00255587   ok  (line 256)
+    3 splits:
+    input: relative_difference_on_gpu(outputs_val.output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00255587   ok  (line 256)
+    4 splits:
+    input: relative_difference_on_gpu(outputs_val.output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00255587   ok  (line 256)
+    8 splits:
+    input: relative_difference_on_gpu(outputs_val.output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00255587   ok  (line 256)
+    32 splits:
+    input: relative_difference_on_gpu(outputs_val.output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00255587   ok  (line 256)
+
+stream_k_matches_pytorch_and_itself
+    rows 1536, columns 1536, sum_length 16384, stream-K, 1 rows a group:
+    input: relative_difference_on_gpu(first_val.output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00892315   ok  (line 281)
+    input: same_bits(first_val, second_val)     expected: true   actual: true   ok  (line 282)
+    rows 1536, columns 1536, sum_length 16384, stream-K, 4 rows a group:
+    input: relative_difference_on_gpu(first_val.output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00892315   ok  (line 281)
+    input: same_bits(first_val, second_val)     expected: true   actual: true   ok  (line 282)
+    rows 208, columns 272, sum_length 1040, stream-K, 1 rows a group:
+    input: relative_difference_on_gpu(first_val.output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00323131   ok  (line 281)
+    input: same_bits(first_val, second_val)     expected: true   actual: true   ok  (line 282)
+    rows 208, columns 272, sum_length 1040, stream-K, 4 rows a group:
+    input: relative_difference_on_gpu(first_val.output_tensor, expected_tensor) expected: 0 +/- 0.01   actual: 0.00323131   ok  (line 281)
+    input: same_bits(first_val, second_val)     expected: true   actual: true   ok  (line 282)
+
+every_promotion_gives_wgmma_matmul_8bits_bits
+    rows 768, columns 768, sum_length 4096, promotion every 0 steps:
+    input: same_bits(mine_val, reference_val)   expected: true   actual: true   ok  (line 318)
+    rows 768, columns 768, sum_length 4096, promotion every 1 steps:
+    input: same_bits(mine_val, reference_val)   expected: true   actual: true   ok  (line 318)
+    rows 768, columns 768, sum_length 4096, promotion every 2 steps:
+    input: same_bits(mine_val, reference_val)   expected: true   actual: true   ok  (line 318)
+    rows 768, columns 768, sum_length 4096, promotion every 4 steps:
+    input: same_bits(mine_val, reference_val)   expected: true   actual: true   ok  (line 318)
+    rows 768, columns 768, sum_length 4096, promotion every 8 steps:
+    input: same_bits(mine_val, reference_val)   expected: true   actual: true   ok  (line 318)
+    rows 208, columns 272, sum_length 1040, promotion every 0 steps:
+    input: same_bits(mine_val, reference_val)   expected: true   actual: true   ok  (line 318)
+    rows 208, columns 272, sum_length 1040, promotion every 1 steps:
+    input: same_bits(mine_val, reference_val)   expected: true   actual: true   ok  (line 318)
+    rows 208, columns 272, sum_length 1040, promotion every 2 steps:
+    input: same_bits(mine_val, reference_val)   expected: true   actual: true   ok  (line 318)
+    rows 208, columns 272, sum_length 1040, promotion every 4 steps:
+    input: same_bits(mine_val, reference_val)   expected: true   actual: true   ok  (line 318)
+    rows 208, columns 272, sum_length 1040, promotion every 8 steps:
+    input: same_bits(mine_val, reference_val)   expected: true   actual: true   ok  (line 318)
+
+every_square_gives_the_default_bits
+    1 splits, 1 warpgroups x 64 columns x 1 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    1 splits, 1 warpgroups x 64 columns x 2 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    1 splits, 1 warpgroups x 64 columns x 3 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    1 splits, 1 warpgroups x 64 columns x 4 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    1 splits, 1 warpgroups x 128 columns x 1 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    1 splits, 1 warpgroups x 128 columns x 2 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    1 splits, 1 warpgroups x 128 columns x 3 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    1 splits, 1 warpgroups x 128 columns x 4 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    1 splits, 2 warpgroups x 64 columns x 1 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    1 splits, 2 warpgroups x 64 columns x 2 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    1 splits, 2 warpgroups x 64 columns x 3 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    1 splits, 2 warpgroups x 64 columns x 4 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    1 splits, 2 warpgroups x 128 columns x 1 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    1 splits, 2 warpgroups x 128 columns x 2 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    1 splits, 2 warpgroups x 128 columns x 3 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    1 splits, 2 warpgroups x 128 columns x 4 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    3 splits, 1 warpgroups x 64 columns x 1 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    3 splits, 1 warpgroups x 64 columns x 2 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    3 splits, 1 warpgroups x 64 columns x 3 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    3 splits, 1 warpgroups x 64 columns x 4 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    3 splits, 1 warpgroups x 128 columns x 1 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    3 splits, 1 warpgroups x 128 columns x 2 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    3 splits, 1 warpgroups x 128 columns x 3 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    3 splits, 1 warpgroups x 128 columns x 4 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    3 splits, 2 warpgroups x 64 columns x 1 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    3 splits, 2 warpgroups x 64 columns x 2 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    3 splits, 2 warpgroups x 64 columns x 3 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    3 splits, 2 warpgroups x 64 columns x 4 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    3 splits, 2 warpgroups x 128 columns x 1 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    3 splits, 2 warpgroups x 128 columns x 2 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    3 splits, 2 warpgroups x 128 columns x 3 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+    3 splits, 2 warpgroups x 128 columns x 4 sets:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 383)
+
+every_order_block_count_and_cluster_gives_the_default_bits
+    1 splits, clusters of 1, 1 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 1, 1 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 1, 1 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 1, 1 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 1, 4 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 1, 4 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 1, 4 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 1, 4 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 1, 16 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 1, 16 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 1, 16 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 1, 16 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 1, 64 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 1, 64 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 1, 64 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 1, 64 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 2, 1 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 2, 1 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 2, 1 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 2, 1 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 2, 4 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 2, 4 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 2, 4 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 2, 4 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 2, 16 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 2, 16 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 2, 16 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 2, 16 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 2, 64 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 2, 64 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 2, 64 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    1 splits, clusters of 2, 64 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 1, 1 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 1, 1 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 1, 1 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 1, 1 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 1, 4 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 1, 4 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 1, 4 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 1, 4 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 1, 16 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 1, 16 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 1, 16 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 1, 16 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 1, 64 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 1, 64 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 1, 64 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 1, 64 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 2, 1 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 2, 1 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 2, 1 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 2, 1 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 2, 4 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 2, 4 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 2, 4 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 2, 4 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 2, 16 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 2, 16 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 2, 16 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 2, 16 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 2, 64 rows a group, 0 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 2, 64 rows a group, 1 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 2, 64 rows a group, 3 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+    3 splits, clusters of 2, 64 rows a group, 1073741824 blocks:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 408)
+
+every_variant_gives_the_default_bits
+    1 splits, producer 24 registers, 0 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 24 registers, 1 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 24 registers, 2 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 24 registers, 3 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 32 registers, 0 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 32 registers, 1 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 32 registers, 2 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 32 registers, 3 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 40 registers, 0 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 40 registers, 1 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 40 registers, 2 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 40 registers, 3 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 48 registers, 0 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 48 registers, 1 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 48 registers, 2 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 48 registers, 3 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 56 registers, 0 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 56 registers, 1 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 56 registers, 2 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 56 registers, 3 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 24 registers, 0 steps in flight, 16 staged rows, padding 0:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 24 registers, 0 steps in flight, 16 staged rows, padding 4:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 24 registers, 0 steps in flight, 16 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 24 registers, 0 steps in flight, 16 staged rows, padding 16:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 24 registers, 0 steps in flight, 32 staged rows, padding 0:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 24 registers, 0 steps in flight, 32 staged rows, padding 4:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 24 registers, 0 steps in flight, 32 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 24 registers, 0 steps in flight, 32 staged rows, padding 16:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 24 registers, 0 steps in flight, 64 staged rows, padding 0:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 24 registers, 0 steps in flight, 64 staged rows, padding 4:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 24 registers, 0 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    1 splits, producer 24 registers, 0 steps in flight, 64 staged rows, padding 16:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 24 registers, 0 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 24 registers, 1 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 24 registers, 2 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 24 registers, 3 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 32 registers, 0 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 32 registers, 1 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 32 registers, 2 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 32 registers, 3 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 40 registers, 0 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 40 registers, 1 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 40 registers, 2 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 40 registers, 3 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 48 registers, 0 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 48 registers, 1 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 48 registers, 2 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 48 registers, 3 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 56 registers, 0 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 56 registers, 1 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 56 registers, 2 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 56 registers, 3 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 24 registers, 0 steps in flight, 16 staged rows, padding 0:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 24 registers, 0 steps in flight, 16 staged rows, padding 4:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 24 registers, 0 steps in flight, 16 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 24 registers, 0 steps in flight, 16 staged rows, padding 16:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 24 registers, 0 steps in flight, 32 staged rows, padding 0:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 24 registers, 0 steps in flight, 32 staged rows, padding 4:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 24 registers, 0 steps in flight, 32 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 24 registers, 0 steps in flight, 32 staged rows, padding 16:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 24 registers, 0 steps in flight, 64 staged rows, padding 0:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 24 registers, 0 steps in flight, 64 staged rows, padding 4:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 24 registers, 0 steps in flight, 64 staged rows, padding 8:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+    3 splits, producer 24 registers, 0 steps in flight, 64 staged rows, padding 16:
+    input: same_bits(outputs_val, default_val)  expected: true   actual: true   ok  (line 495)
+
+every_kernel_fits_its_block
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 64 columns, 1 sets, clusters of 1>: 85 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 64 columns, 1 sets, clusters of 2>: 89 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 64 columns, 1 sets, clusters of 1, split>: 78 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 64 columns, 1 sets, clusters of 2, split>: 91 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 64 columns, 2 sets, clusters of 1>: 88 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 64 columns, 2 sets, clusters of 2>: 90 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 64 columns, 2 sets, clusters of 1, split>: 79 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 64 columns, 2 sets, clusters of 2, split>: 91 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 64 columns, 3 sets, clusters of 1>: 88 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 64 columns, 3 sets, clusters of 2>: 90 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 64 columns, 3 sets, clusters of 1, split>: 79 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 64 columns, 3 sets, clusters of 2, split>: 91 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 64 columns, 4 sets, clusters of 1>: 88 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 64 columns, 4 sets, clusters of 2>: 90 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 64 columns, 4 sets, clusters of 1, split>: 79 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 64 columns, 4 sets, clusters of 2, split>: 91 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 128 columns, 1 sets, clusters of 1>: 123 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 128 columns, 1 sets, clusters of 2>: 123 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 128 columns, 1 sets, clusters of 1, split>: 124 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 128 columns, 1 sets, clusters of 2, split>: 124 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 128 columns, 2 sets, clusters of 1>: 121 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 128 columns, 2 sets, clusters of 2>: 122 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 128 columns, 2 sets, clusters of 1, split>: 126 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 128 columns, 2 sets, clusters of 2, split>: 126 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 128 columns, 3 sets, clusters of 1>: 121 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 128 columns, 3 sets, clusters of 2>: 122 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 128 columns, 3 sets, clusters of 1, split>: 126 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 128 columns, 3 sets, clusters of 2, split>: 126 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 128 columns, 4 sets, clusters of 1>: 121 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 128 columns, 4 sets, clusters of 2>: 122 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 128 columns, 4 sets, clusters of 1, split>: 126 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<1 warpgroups, 128 columns, 4 sets, clusters of 2, split>: 126 registers per thread, largest block 256 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 64 columns, 1 sets, clusters of 1>: 89 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 64 columns, 1 sets, clusters of 2>: 89 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 64 columns, 1 sets, clusters of 1, split>: 79 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 64 columns, 1 sets, clusters of 2, split>: 79 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 64 columns, 2 sets, clusters of 1>: 88 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 64 columns, 2 sets, clusters of 2>: 89 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 64 columns, 2 sets, clusters of 1, split>: 80 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 64 columns, 2 sets, clusters of 2, split>: 79 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 64 columns, 3 sets, clusters of 1>: 88 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 64 columns, 3 sets, clusters of 2>: 89 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 64 columns, 3 sets, clusters of 1, split>: 80 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 64 columns, 3 sets, clusters of 2, split>: 79 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 64 columns, 4 sets, clusters of 1>: 88 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 64 columns, 4 sets, clusters of 2>: 89 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 64 columns, 4 sets, clusters of 1, split>: 80 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 64 columns, 4 sets, clusters of 2, split>: 79 registers per thread, largest block 384 threads, 0 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 128 columns, 1 sets, clusters of 1>: 168 registers per thread, largest block 384 threads, 8 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 128 columns, 1 sets, clusters of 2>: 168 registers per thread, largest block 384 threads, 8 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 128 columns, 1 sets, clusters of 1, split>: 168 registers per thread, largest block 384 threads, 8 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 128 columns, 1 sets, clusters of 2, split>: 168 registers per thread, largest block 384 threads, 8 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 128 columns, 2 sets, clusters of 1>: 168 registers per thread, largest block 384 threads, 16 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 128 columns, 2 sets, clusters of 2>: 168 registers per thread, largest block 384 threads, 8 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 128 columns, 2 sets, clusters of 1, split>: 168 registers per thread, largest block 384 threads, 16 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 128 columns, 2 sets, clusters of 2, split>: 168 registers per thread, largest block 384 threads, 8 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 128 columns, 3 sets, clusters of 1>: 168 registers per thread, largest block 384 threads, 16 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 128 columns, 3 sets, clusters of 2>: 168 registers per thread, largest block 384 threads, 8 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 128 columns, 3 sets, clusters of 1, split>: 168 registers per thread, largest block 384 threads, 16 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 128 columns, 3 sets, clusters of 2, split>: 168 registers per thread, largest block 384 threads, 8 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 128 columns, 4 sets, clusters of 1>: 168 registers per thread, largest block 384 threads, 16 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 128 columns, 4 sets, clusters of 2>: 168 registers per thread, largest block 384 threads, 8 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 128 columns, 4 sets, clusters of 1, split>: 168 registers per thread, largest block 384 threads, 16 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+    attention_output_weight_grad_8bit_kernel<2 warpgroups, 128 columns, 4 sets, clusters of 2, split>: 168 registers per thread, largest block 384 threads, 8 bytes local memory
+    input: attributes_val.maxThreadsPerBlock >= threads_list[kernel_index_val] expected: true   actual: true   ok  (line 557)
+    input: attributes_val.localSizeBytes <= (largest_square_val ? (size_t)MOST_SPILL_OF_THE_LARGEST_SQUARE : (size_t)0) expected: true   actual: true   ok  (line 559)
+
+all tests passed

@@ -1,0 +1,44 @@
+cuda/tests/8bit/prod/../../../kernels/8bit/prod/mlp_up_weight_grad_8bit.cuh(1110): warning #177-D: variable "column_index_val" was declared but never referenced
+                      int column_index_val = block_first_column_index_val + column_in_square_val;
+                          ^
+          detected during:
+            instantiation of "int mlp_up_weight_grad_8bit_blocks_at_once<ROW_GROUPS,COLUMNS,STAGES,CLUSTER,SPLIT,PRODUCER_REGISTERS,IN_FLIGHT,PROMOTION_STEPS,STAGED_ROWS,STAGED_ROW_PADDING,STREAM_K>() [with ROW_GROUPS=2, COLUMNS=128, STAGES=4, CLUSTER=1, SPLIT=true, PRODUCER_REGISTERS=48, IN_FLIGHT=0, PROMOTION_STEPS=0, STAGED_ROWS=64, STAGED_ROW_PADDING=8, STREAM_K=false]" at line 672
+            instantiation of "int mlp_up_weight_grad_8bit_auto_splits<ROW_GROUPS,COLUMNS,STAGES,CLUSTER,PRODUCER_REGISTERS,IN_FLIGHT,PROMOTION_STEPS,STAGED_ROWS,STAGED_ROW_PADDING>(size_t, size_t, size_t) [with ROW_GROUPS=2, COLUMNS=128, STAGES=4, CLUSTER=1, PRODUCER_REGISTERS=48, IN_FLIGHT=0, PROMOTION_STEPS=0, STAGED_ROWS=64, STAGED_ROW_PADDING=8]" at line 565
+            instantiation of "void mlp_up_weight_grad_8bit_rounded_at<ROW_GROUPS,COLUMNS,STAGES,CLUSTER,PRODUCER_REGISTERS,IN_FLIGHT,PROMOTION_STEPS,STAGED_ROWS,STAGED_ROW_PADDING>(const Tensor &, const MlpUpWeightGrad8bitCopies &, int, int, int, int) [with ROW_GROUPS=2, COLUMNS=128, STAGES=4, CLUSTER=1, PRODUCER_REGISTERS=48, IN_FLIGHT=0, PROMOTION_STEPS=0, STAGED_ROWS=64, STAGED_ROW_PADDING=8]" at line 487
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+cuda/tests/8bit/prod/../../../kernels/8bit/prod/mlp_up_weight_grad_8bit.cuh(1110): warning #177-D: variable "column_index_val" was declared but never referenced
+                      int column_index_val = block_first_column_index_val + column_in_square_val;
+                          ^
+          detected during:
+            instantiation of "int mlp_up_weight_grad_8bit_blocks_at_once<ROW_GROUPS,COLUMNS,STAGES,CLUSTER,SPLIT,PRODUCER_REGISTERS,IN_FLIGHT,PROMOTION_STEPS,STAGED_ROWS,STAGED_ROW_PADDING,STREAM_K>() [with ROW_GROUPS=2, COLUMNS=128, STAGES=4, CLUSTER=1, SPLIT=true, PRODUCER_REGISTERS=48, IN_FLIGHT=0, PROMOTION_STEPS=0, STAGED_ROWS=64, STAGED_ROW_PADDING=8, STREAM_K=false]" at line 672
+            instantiation of "int mlp_up_weight_grad_8bit_auto_splits<ROW_GROUPS,COLUMNS,STAGES,CLUSTER,PRODUCER_REGISTERS,IN_FLIGHT,PROMOTION_STEPS,STAGED_ROWS,STAGED_ROW_PADDING>(size_t, size_t, size_t) [with ROW_GROUPS=2, COLUMNS=128, STAGES=4, CLUSTER=1, PRODUCER_REGISTERS=48, IN_FLIGHT=0, PROMOTION_STEPS=0, STAGED_ROWS=64, STAGED_ROW_PADDING=8]" at line 565
+            instantiation of "void mlp_up_weight_grad_8bit_rounded_at<ROW_GROUPS,COLUMNS,STAGES,CLUSTER,PRODUCER_REGISTERS,IN_FLIGHT,PROMOTION_STEPS,STAGED_ROWS,STAGED_ROW_PADDING>(const Tensor &, const MlpUpWeightGrad8bitCopies &, int, int, int, int) [with ROW_GROUPS=2, COLUMNS=128, STAGES=4, CLUSTER=1, PRODUCER_REGISTERS=48, IN_FLIGHT=0, PROMOTION_STEPS=0, STAGED_ROWS=64, STAGED_ROW_PADDING=8]" at line 487
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.

@@ -26,6 +26,7 @@
 #define HEAD_WEIGHT_GRAD_8BIT_COLUMNS 128                        // a square's columns, its WGMMA's N: 64 or 128
 #define HEAD_WEIGHT_GRAD_8BIT_STAGES 4                           // sets of tiles in shared memory: 1 to HEAD_WEIGHT_GRAD_8BIT_MAX_STAGES
 #define HEAD_WEIGHT_GRAD_8BIT_SPLITS 1                           // splits of the sum: 1, none; 0: chosen at each launch (head_weight_grad_8bit_auto_splits)
+#define HEAD_WEIGHT_GRAD_8BIT_STREAM_K (-1)                        // as SPLITS (or a launch's splits): stream-K, the full rounds' squares whole and the last round's steps shared by every block (CLUSTER 1, every block at once)
 #define HEAD_WEIGHT_GRAD_8BIT_BLOCK_ROWS_PER_GROUP 1            // rows of squares a group of blocks runs down before the next column (1: row after row)
 #define HEAD_WEIGHT_GRAD_8BIT_CLUSTER 1                          // blocks a cluster, sharing each right tile: 1 (none) or 2
 #define HEAD_WEIGHT_GRAD_8BIT_BLOCKS 0                           // blocks a launch: 0, as many as the GPU runs at once (persistent); HEAD_WEIGHT_GRAD_8BIT_ONE_A_SQUARE: one a square
@@ -457,10 +458,10 @@ constexpr size_t head_weight_grad_8bit_shared_bytes();
 template <int STAGES, int ROW_GROUPS>
 constexpr size_t head_weight_grad_8bit_barrier_bytes();
 template <int ROW_GROUPS, int COLUMNS, int STAGES, int CLUSTER, bool SPLIT, int PRODUCER_REGISTERS, int IN_FLIGHT, int PROMOTION_STEPS,
-          int STAGED_ROWS, int STAGED_ROW_PADDING>
+          int STAGED_ROWS, int STAGED_ROW_PADDING, bool STREAM_K = false>
 int head_weight_grad_8bit_blocks_at_once();
 template <int COLUMNS, int STAGES, int ROW_GROUPS, int CLUSTER, bool SPLIT = false, int PRODUCER_REGISTERS = HEAD_WEIGHT_GRAD_8BIT_PRODUCER_REGISTERS,
-          int IN_FLIGHT = HEAD_WEIGHT_GRAD_8BIT_IN_FLIGHT, int PROMOTION_STEPS = HEAD_WEIGHT_GRAD_8BIT_PROMOTION_STEPS, int STAGED_ROWS = 0, int STAGED_ROW_PADDING = 0>
+          int IN_FLIGHT = HEAD_WEIGHT_GRAD_8BIT_IN_FLIGHT, int PROMOTION_STEPS = HEAD_WEIGHT_GRAD_8BIT_PROMOTION_STEPS, int STAGED_ROWS = 0, int STAGED_ROW_PADDING = 0, bool STREAM_K = false>
 __global__ void head_weight_grad_8bit_kernel(const __grid_constant__ CUtensorMap left_map_val, const __grid_constant__ CUtensorMap right_map_val,
                            const __grid_constant__ CUtensorMap output_map_val,
                            const float* left_scale_ptr, const float* right_scale_ptr,
@@ -527,7 +528,7 @@ inline void head_weight_grad_8bit_round(const HeadWeightGrad8bitCopies& copies_v
 ///   weight_grad_tensor   {out_features, in_features} bfloat16: added onto
 ///   copies_val                     rounded (head_weight_grad_8bit_round)
 ///   splits_val                     blocks a square's sum is split over (more than the steps: one a step); 0: chosen for
-///                                  this GPU (head_weight_grad_8bit_auto_splits)
+///                                  this GPU (head_weight_grad_8bit_auto_splits); HEAD_WEIGHT_GRAD_8BIT_STREAM_K: stream-K
 ///   block_rows_per_group_val       the squares' order: rows of squares a group runs down (at least 1)
 ///   blocks_val                     blocks launched: 0, as many as the GPU runs at once; more than the squares: one a square
 ///   sum_threads_per_block_val      the splits' sum's block size; not given: HEAD_WEIGHT_GRAD_8BIT_SPLITS_SUM_THREADS_PER_BLOCK
@@ -554,9 +555,9 @@ inline void head_weight_grad_8bit_rounded_at(const Tensor& weight_grad_tensor, c
         exit(EXIT_FAILURE);
     }
     if (block_rows_per_group_val < 1 || blocks_val < 0
-        || splits_val < 0
+        || (splits_val < 0 && splits_val != HEAD_WEIGHT_GRAD_8BIT_STREAM_K) || (splits_val == HEAD_WEIGHT_GRAD_8BIT_STREAM_K && CLUSTER != 1)
         ) {
-        fprintf(stderr, "error: head_weight_grad_8bit's block_rows_per_group must be 1 or more and the blocks (and splits) 0 or more\n");
+        fprintf(stderr, "error: head_weight_grad_8bit's block_rows_per_group must be 1 or more and the blocks (and splits) 0 or more (splits -1, stream-K, with clusters of 1)\n");
         exit(EXIT_FAILURE);
     }
     if (splits_val == 0)
@@ -573,7 +574,9 @@ inline void head_weight_grad_8bit_rounded_at(const Tensor& weight_grad_tensor, c
 
     // 3. the launch: as many blocks as the GPU runs at once (or blocks_val), in whole clusters, at most one a unit
     auto launch_val = [&](auto split_flag_val, float* split_sums_ptr, int launch_splits_val) {
-        constexpr bool SPLIT = decltype(split_flag_val)::value;
+        constexpr int KIND = (int)decltype(split_flag_val)::value;   // 0: whole, 1: split, 2: stream-K
+        constexpr bool SPLIT = KIND == 1;
+        constexpr bool STREAM_K = KIND == 2;
         constexpr size_t SHARED_BYTES = head_weight_grad_8bit_shared_bytes<COLUMNS, STAGES, ROW_GROUPS
                                                          , STAGED_ROWS, STAGED_ROW_PADDING
                                                          >();
@@ -581,14 +584,14 @@ inline void head_weight_grad_8bit_rounded_at(const Tensor& weight_grad_tensor, c
         static_assert(SHARED_BYTES + head_weight_grad_8bit_barrier_bytes<STAGES, ROW_GROUPS>() <= HARDWARE_MAX_SHARED_BYTES_PER_BLOCK,
                       "the sets of tiles, the rooms and the barriers fit a block's shared memory");
         auto kernel_ptr = head_weight_grad_8bit_kernel<COLUMNS, STAGES, ROW_GROUPS, CLUSTER, SPLIT, PRODUCER_REGISTERS, IN_FLIGHT, PROMOTION_STEPS, STAGED_ROWS,
-                                     STAGED_ROW_PADDING>;
+                                     STAGED_ROW_PADDING, STREAM_K>;
         int blocks_at_once_val = head_weight_grad_8bit_blocks_at_once<ROW_GROUPS, COLUMNS, STAGES, CLUSTER, SPLIT, PRODUCER_REGISTERS, IN_FLIGHT, PROMOTION_STEPS,
-                                                    STAGED_ROWS, STAGED_ROW_PADDING>();
+                                                    STAGED_ROWS, STAGED_ROW_PADDING, STREAM_K>();
         size_t total_units_val = CEIL_DIV(columns_val, (size_t)COLUMNS) * CEIL_DIV(rows_val, (size_t)(CLUSTER * ROW_GROUPS * HARDWARE_WGMMA_M)) *
-                                 (size_t)launch_splits_val;
+                                 (size_t)(launch_splits_val > 0 ? launch_splits_val : 1);
         size_t total_clusters_val = (blocks_val > 0 ? (size_t)blocks_val : (size_t)blocks_at_once_val) / CLUSTER;
         if (total_clusters_val < 1) total_clusters_val = 1;
-        if (total_clusters_val > total_units_val) total_clusters_val = total_units_val;
+        if (launch_splits_val > 0 && total_clusters_val > total_units_val) total_clusters_val = total_units_val;   // stream-K: every block, the squares' steps shared
         unsigned total_blocks_val = (unsigned)(total_clusters_val * CLUSTER);
         const float* left_scale_ptr = copies_val.left_scale_tensor.data();
         const float* right_scale_ptr = copies_val.right_scale_tensor.data();
@@ -629,6 +632,24 @@ inline void head_weight_grad_8bit_rounded_at(const Tensor& weight_grad_tensor, c
             weight_grad_tensor.data_ptr<nv_bfloat16>(), split_sums_tensor.data(), copies_val.left_scale_tensor.data(),
             copies_val.right_scale_tensor.data(), rows_val, columns_val, splits_val);
         cudaCheck(cudaGetLastError());
+    } else if (splits_val == HEAD_WEIGHT_GRAD_8BIT_STREAM_K) {
+        // 5. stream-K: every block at once (a square's first piece waits for its later pieces), and the pieces'
+        //    scratch: each block's consumer warpgroups' 64 x COLUMNS float sums (the scales not applied), then a flag
+        //    each; the flags 0 before every launch
+        int blocks_at_once_val = head_weight_grad_8bit_blocks_at_once<ROW_GROUPS, COLUMNS, STAGES, CLUSTER, false, PRODUCER_REGISTERS, IN_FLIGHT, PROMOTION_STEPS,
+                                                    STAGED_ROWS, STAGED_ROW_PADDING, true>();
+        size_t stream_k_blocks_val = blocks_val > 0 ? (size_t)blocks_val : (size_t)blocks_at_once_val;
+        if (stream_k_blocks_val > (size_t)blocks_at_once_val) {
+            fprintf(stderr, "error: head_weight_grad_8bit with stream-K runs every block at once: at most %d blocks, got %zu\n", blocks_at_once_val,
+                    stream_k_blocks_val);
+            exit(EXIT_FAILURE);
+        }
+        size_t warpgroups_val = stream_k_blocks_val * ROW_GROUPS;
+        size_t partial_values_val = warpgroups_val * HARDWARE_WGMMA_M * COLUMNS;
+        static Tensor stream_k_tensor;                       // the sums, then the flags (ints, in floats' room)
+        if ((size_t)stream_k_tensor.numel() < partial_values_val + warpgroups_val) stream_k_tensor = Tensor::zeros({partial_values_val + warpgroups_val});
+        cudaCheck(cudaMemsetAsync(stream_k_tensor.data() + partial_values_val, 0, warpgroups_val * sizeof(int)));
+        launch_val(std::integral_constant<int, 2>(), stream_k_tensor.data(), HEAD_WEIGHT_GRAD_8BIT_STREAM_K);
     } else {
         launch_val(std::false_type(), nullptr, 1);
     }
@@ -696,7 +717,7 @@ constexpr size_t head_weight_grad_8bit_barrier_bytes() {
 
 /// Gives how many of one kernel's blocks the GPU runs at once.
 template <int ROW_GROUPS, int COLUMNS, int STAGES, int CLUSTER, bool SPLIT, int PRODUCER_REGISTERS, int IN_FLIGHT, int PROMOTION_STEPS,
-          int STAGED_ROWS, int STAGED_ROW_PADDING>
+          int STAGED_ROWS, int STAGED_ROW_PADDING, bool STREAM_K>
 inline int head_weight_grad_8bit_blocks_at_once() {
     // SMs x the blocks an SM holds. The first time for each kernel, it also asks CUDA to allow the kernel's
     // dynamic shared memory (past the 48 KB a block gets without asking).
@@ -707,7 +728,7 @@ inline int head_weight_grad_8bit_blocks_at_once() {
     static int blocks_at_once_val = 0;                       // one for each kernel this template makes
     if (blocks_at_once_val == 0) {
         auto kernel_ptr = head_weight_grad_8bit_kernel<COLUMNS, STAGES, ROW_GROUPS, CLUSTER, SPLIT, PRODUCER_REGISTERS, IN_FLIGHT, PROMOTION_STEPS, STAGED_ROWS,
-                                     STAGED_ROW_PADDING>;
+                                     STAGED_ROW_PADDING, STREAM_K>;
         int device_index_val = 0, total_sms_val = 0, blocks_per_sm_val = 0;
         cudaCheck(cudaFuncSetAttribute(kernel_ptr, cudaFuncAttributeMaxDynamicSharedMemorySize, (int)SHARED_BYTES));
         cudaCheck(cudaGetDevice(&device_index_val));
@@ -727,7 +748,7 @@ inline int head_weight_grad_8bit_blocks_at_once() {
 ///   rows_val, columns_val, sum_length_val   the product's sizes
 ///   block_rows_per_group_val             the squares' order: rows of units a group runs down
 template <int COLUMNS, int STAGES, int ROW_GROUPS, int CLUSTER, bool SPLIT, int PRODUCER_REGISTERS, int IN_FLIGHT, int PROMOTION_STEPS,
-          int STAGED_ROWS, int STAGED_ROW_PADDING>
+          int STAGED_ROWS, int STAGED_ROW_PADDING, bool STREAM_K>
 __global__ void __launch_bounds__((HEAD_WEIGHT_GRAD_8BIT_PRODUCER_WARPGROUPS + ROW_GROUPS) * HARDWARE_WARPGROUP_THREADS)
 head_weight_grad_8bit_kernel(const __grid_constant__ CUtensorMap left_map_val, const __grid_constant__ CUtensorMap right_map_val,
            const __grid_constant__ CUtensorMap output_map_val,
@@ -803,6 +824,10 @@ head_weight_grad_8bit_kernel(const __grid_constant__ CUtensorMap left_map_val, c
     int total_unit_columns_val = CEIL_DIV(columns_val, COLUMNS);
     int total_unit_rows_val = CEIL_DIV(rows_val, UNIT_ROWS);
     int units_per_split_val = total_unit_columns_val * total_unit_rows_val;
+    // STREAM_K (launched with splits HEAD_WEIGHT_GRAD_8BIT_STREAM_K): one split, its pieces' float sums and flags in the scratch
+    // split_sums_ptr points at
+    static_assert(!(STREAM_K && SPLIT), "stream-K runs the unsplit kernel");
+    if (STREAM_K) splits_val = 1;
     int total_units_val = units_per_split_val * splits_val;
     int all_steps_val = CEIL_DIV(sum_length_val, HEAD_WEIGHT_GRAD_8BIT_BLOCK_K);
     int units_per_group_val = block_rows_per_group_val * total_unit_columns_val;
@@ -821,6 +846,36 @@ head_weight_grad_8bit_kernel(const __grid_constant__ CUtensorMap left_map_val, c
         first_step_index_val = (int)((long long)split_index_val * all_steps_val / splits_val);
         total_steps_val = (int)((long long)(split_index_val + 1) * all_steps_val / splits_val) - first_step_index_val;
     };
+    // the block's pieces of work in order, each (unit, first step, end step) handed to piece_val, the steps counted in
+    // the unit's split (end -1: its last): without stream-K its units whole (cluster + clusters x o); with stream-K the
+    // units of the full rounds whole, then its stretch of the leftover units' steps (block b's: steps b x
+    // block_shared_steps on, of all of them in unit order), cut at the units' edges, as the input_grads' stream-K
+    int whole_units_val = STREAM_K ? total_units_val / total_clusters_val * total_clusters_val : total_units_val;
+    // (without STREAM_K: no shared steps, 0 at compile time, so the walk is the units' loop alone)
+    long long shared_steps_val = STREAM_K ? (long long)(total_units_val - whole_units_val) * all_steps_val : 0;
+    long long block_shared_steps_val = STREAM_K ? (shared_steps_val + total_clusters_val - 1) / total_clusters_val : 0;
+    long long first_shared_step_val = STREAM_K ? (long long)cluster_index_val * block_shared_steps_val : 0;
+    if (first_shared_step_val > shared_steps_val) first_shared_step_val = shared_steps_val;
+    long long end_shared_step_val = first_shared_step_val + block_shared_steps_val;
+    if (end_shared_step_val > shared_steps_val) end_shared_step_val = shared_steps_val;
+    auto for_each_piece_val = [&](auto piece_val) {
+        for (int unit_index_val = cluster_index_val; unit_index_val < whole_units_val; unit_index_val += total_clusters_val)
+            piece_val(unit_index_val, 0, -1);
+        for (long long shared_step_val = first_shared_step_val; shared_step_val < end_shared_step_val;) {
+            int unit_index_val = whole_units_val + (int)(shared_step_val / all_steps_val);
+            int first_step_val = (int)(shared_step_val % all_steps_val);
+            long long left_val = end_shared_step_val - shared_step_val;
+            int end_step_val = left_val < (long long)(all_steps_val - first_step_val) ? first_step_val + (int)left_val : all_steps_val;
+            piece_val(unit_index_val, first_step_val, end_step_val);
+            shared_step_val += end_step_val - first_step_val;
+        }
+    };
+    // stream-K's scratch: each block's consumer warpgroups' float sums (THREAD_SUMS x 128 each, value v of thread t at
+    // v x 128 + t), then a flag each
+    constexpr int THREAD_SUMS = COLUMN_GROUPS * HARDWARE_WGMMA_C_VALUES_PER_THREAD_PER_GROUP;   // a thread's sums: its part of the warpgroup's 64 x COLUMNS
+    float* partials_ptr = STREAM_K ? split_sums_ptr : nullptr;
+    int* flags_ptr = STREAM_K ? reinterpret_cast<int*>(split_sums_ptr + (size_t)total_clusters_val * ROW_GROUPS * THREAD_SUMS * HARDWARE_WARPGROUP_THREADS)
+                                  : nullptr;
 
     if (threadIdx.x < PRODUCER_THREADS) {
         if (MOVE_REGISTERS) head_weight_grad_8bit_give_registers<PRODUCER_REGISTERS>();   // the whole warpgroup
@@ -831,11 +886,12 @@ head_weight_grad_8bit_kernel(const __grid_constant__ CUtensorMap left_map_val, c
         //    0 asks for the right tile for every block. Past the edges TMA gives 0s
         if (threadIdx.x == 0) {
             int walk_step_index_val = 0;
-            for (int unit_index_val = cluster_index_val; unit_index_val < total_units_val; unit_index_val += total_clusters_val) {
+            for_each_piece_val([&](int unit_index_val, int piece_first_step_val, int piece_end_step_val) {
                 int block_first_row_index_val, block_first_column_index_val, split_index_val, first_step_index_val, total_steps_val;
                 place_unit_val(unit_index_val, block_first_row_index_val, block_first_column_index_val, split_index_val, first_step_index_val,
                                total_steps_val);
-                for (int step_index_val = 0; step_index_val < total_steps_val; step_index_val++, walk_step_index_val++) {
+                if (piece_end_step_val < 0) piece_end_step_val = total_steps_val;           // a whole unit: its split's steps
+                for (int step_index_val = piece_first_step_val; step_index_val < piece_end_step_val; step_index_val++, walk_step_index_val++) {
                     int set_index_val = walk_step_index_val % STAGES;
                     int lap_index_val = walk_step_index_val / STAGES;
                     if (lap_index_val > 0)
@@ -855,7 +911,7 @@ head_weight_grad_8bit_kernel(const __grid_constant__ CUtensorMap left_map_val, c
                         head_weight_grad_8bit_copy_tile_to_cluster(right_tile_ptr, &right_map_val, step_first_k_index_val, block_first_column_index_val,
                                                  &full_barriers_list[set_index_val], (uint16_t)((1u << CLUSTER) - 1));
                 }
-            }
+            });
         }
     } else {
         if (MOVE_REGISTERS) head_weight_grad_8bit_take_registers<CONSUMER_REGISTERS>();   // the whole warpgroup
@@ -892,15 +948,18 @@ head_weight_grad_8bit_kernel(const __grid_constant__ CUtensorMap left_map_val, c
         };
 
         int walk_step_index_val = 0;                                               // steps since the launch, as the producer counts them
-        for (int unit_index_val = cluster_index_val; unit_index_val < total_units_val; unit_index_val += total_clusters_val) {
+        for_each_piece_val([&](int unit_index_val, int piece_first_step_val, int piece_end_step_val) {
             int block_first_row_index_val, block_first_column_index_val, split_index_val, first_step_index_val, total_steps_val;
             place_unit_val(unit_index_val, block_first_row_index_val, block_first_column_index_val, split_index_val, first_step_index_val,
                            total_steps_val);
+            if (piece_end_step_val < 0) piece_end_step_val = total_steps_val;               // a whole unit: its split's steps
+            int piece_steps_val = piece_end_step_val - piece_first_step_val;
+            bool stores_val = !STREAM_K || piece_first_step_val == 0;                   // this piece adds the square onto weight_grad
             int group_first_row_index_val = block_first_row_index_val + row_group_index_val * HARDWARE_WGMMA_M;
             // a. unsplit: before the walk, the warpgroup's first thread asks TMA for its 64 rows of the old weight_grad,
             //    into its room (once TMA has read the room for the unit before), so they come while the tensor cores work
             if constexpr (!SPLIT)
-                if (warpgroup_first_thread_val) {
+                if (warpgroup_first_thread_val && stores_val) {
                     head_weight_grad_8bit_store_wait_read();
                     head_weight_grad_8bit_barrier_expect(&old_barriers_list[row_group_index_val], (uint32_t)(OUTPUT_BOXES * HEAD_WEIGHT_GRAD_8BIT_STORE_BOX_BYTES));
 #pragma unroll
@@ -913,7 +972,7 @@ head_weight_grad_8bit_kernel(const __grid_constant__ CUtensorMap left_map_val, c
             // move (PROMOTION_STEPS 0: the tensor cores add into the float sums themselves)
             float sums_list[COLUMN_GROUPS][HARDWARE_WGMMA_C_VALUES_PER_THREAD_PER_GROUP] = {};
             float tensor_sums_list[PROMOTION_STEPS > 0 ? COLUMN_GROUPS : 1][HARDWARE_WGMMA_C_VALUES_PER_THREAD_PER_GROUP] = {};
-            for (int step_index_val = 0; step_index_val < total_steps_val; step_index_val++) {
+            for (int step_index_val = 0; step_index_val < piece_steps_val; step_index_val++) {
                 // b. wait until this step's set is full: its barrier's phase is the set's lap
                 int set_index_val = (walk_step_index_val + step_index_val) % STAGES;
                 head_weight_grad_8bit_barrier_wait(&full_barriers_list[set_index_val], (uint32_t)(((walk_step_index_val + step_index_val) / STAGES) % 2));
@@ -940,7 +999,7 @@ head_weight_grad_8bit_kernel(const __grid_constant__ CUtensorMap left_map_val, c
                 //    done with that step's set. When the tensor cores' sums move: wait for them all, then add them into
                 //    the float sums
                 bool move_val = PROMOTION_STEPS > 0 &&
-                                ((step_index_val + 1) % PROMOTION_PERIOD == 0 || step_index_val + 1 == total_steps_val);
+                                ((step_index_val + 1) % PROMOTION_PERIOD == 0 || step_index_val + 1 == piece_steps_val);
                 if (move_val) {
                     head_weight_grad_8bit_wgmma_wait<0>();
                     if constexpr (PROMOTION_STEPS > 0) {
@@ -958,9 +1017,49 @@ head_weight_grad_8bit_kernel(const __grid_constant__ CUtensorMap left_map_val, c
             }
             // e. the last steps' WGMMAs done, and their sets free: the producer may be filling them for the next unit
             head_weight_grad_8bit_wgmma_wait<0>();
-            for (int step_index_val = max(total_steps_val - LEFT_RUNNING, 0); step_index_val < total_steps_val; step_index_val++)
+            for (int step_index_val = max(piece_steps_val - LEFT_RUNNING, 0); step_index_val < piece_steps_val; step_index_val++)
                 free_set_val((walk_step_index_val + step_index_val) % STAGES);
-            walk_step_index_val += total_steps_val;
+            walk_step_index_val += piece_steps_val;
+
+            // stream-K. A piece past its square's first step: its float sums into this block's slot of the scratch,
+            // visible to every block, then its flag; the square is added onto weight_grad by the block with its first
+            // piece
+            if constexpr (STREAM_K) if (piece_first_step_val > 0) {
+                float* own_partials_ptr = partials_ptr + ((size_t)cluster_index_val * ROW_GROUPS + row_group_index_val) * THREAD_SUMS * HARDWARE_WARPGROUP_THREADS;
+#pragma unroll
+                for (int group_index_val = 0; group_index_val < COLUMN_GROUPS; group_index_val++)
+#pragma unroll
+                    for (int value_index_val = 0; value_index_val < HARDWARE_WGMMA_C_VALUES_PER_THREAD_PER_GROUP; value_index_val++)
+                        own_partials_ptr[(group_index_val * HARDWARE_WGMMA_C_VALUES_PER_THREAD_PER_GROUP + value_index_val) * HARDWARE_WARPGROUP_THREADS +
+                                         warpgroup_thread_index_val] = sums_list[group_index_val][value_index_val];
+                __threadfence();                                                     // this thread's sums before the flag
+                meet_warpgroup_val();                                                // every thread's
+                if (warpgroup_first_thread_val) atomicExch(flags_ptr + cluster_index_val * ROW_GROUPS + row_group_index_val, 1);
+                return;
+            }
+            //    The square's first piece, ending before its last step: the later pieces' sums added in order, each once
+            //    its block's flag is up (those blocks start their stretch with it; this block ends its stretch with this)
+            if constexpr (STREAM_K) if (piece_end_step_val < total_steps_val) {
+                long long unit_end_shared_step_val = (long long)(unit_index_val - whole_units_val + 1) * all_steps_val;
+                for (int other_block_val = cluster_index_val + 1; other_block_val < total_clusters_val; other_block_val++) {
+                    if ((long long)other_block_val * block_shared_steps_val >= unit_end_shared_step_val) break;   // its stretch starts past this square
+                    int flag_index_val = other_block_val * ROW_GROUPS + row_group_index_val;
+                    if (warpgroup_first_thread_val) {
+                        while (atomicAdd(flags_ptr + flag_index_val, 0) == 0) {
+                        }
+                        __threadfence();                                             // its sums seen after its flag
+                    }
+                    meet_warpgroup_val();
+                    const float* other_partials_ptr = partials_ptr + (size_t)flag_index_val * THREAD_SUMS * HARDWARE_WARPGROUP_THREADS;
+#pragma unroll
+                    for (int group_index_val = 0; group_index_val < COLUMN_GROUPS; group_index_val++)
+#pragma unroll
+                        for (int value_index_val = 0; value_index_val < HARDWARE_WGMMA_C_VALUES_PER_THREAD_PER_GROUP; value_index_val++)
+                            sums_list[group_index_val][value_index_val] += __ldcg(
+                                other_partials_ptr + (group_index_val * HARDWARE_WGMMA_C_VALUES_PER_THREAD_PER_GROUP + value_index_val) *
+                                                         HARDWARE_WARPGROUP_THREADS + warpgroup_thread_index_val);
+                }
+            }
 
             // f. split: the float sums (the scales not applied), STAGED_ROWS rows a round through the room, into the
             //    split's slice; nothing past the edges
@@ -993,7 +1092,7 @@ head_weight_grad_8bit_kernel(const __grid_constant__ CUtensorMap left_map_val, c
                     }
                     meet_warpgroup_val();                                          // every thread has read the room
                 }
-                continue;
+                return;
             }
             // f. unsplit: the old rows are in the room (every thread waits)
             head_weight_grad_8bit_barrier_wait(&old_barriers_list[row_group_index_val], old_phase_val);
@@ -1048,7 +1147,7 @@ head_weight_grad_8bit_kernel(const __grid_constant__ CUtensorMap left_map_val, c
                 return make_float2(pair_val.x + old_val.x, pair_val.y + old_val.y);
             });
             store_room_val(&output_map_val);
-        }
+        });
     }
 
     // 5. the consumers' TMA stores all written before the block leaves

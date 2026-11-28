@@ -1,0 +1,42 @@
+cuda/tests/bf16/prod/../../../kernels/bf16/wgmma_matmul_bf16.cuh(489): warning #177-D: variable "STAGED_FLOATS" was declared but never referenced
+      constexpr int STAGED_FLOATS = 32 * STAGED_ROW_FLOATS;
+                    ^
+          detected during:
+            instantiation of "void wgmma_matmul_bf16_launch<LEFT_TURNED,RIGHT_TURNED,EPILOGUE,COLUMNS,STAGES,ROW_GROUPS,CLUSTER>(size_t, int, const CUtensorMap &, const CUtensorMap &, const CUtensorMap &, const CUtensorMap &, nv_bfloat16 *, const nv_bfloat16 *, int, int, int, __nv_bool, const EPILOGUE &, int, int, float *) [with LEFT_TURNED=false, RIGHT_TURNED=false, EPILOGUE=WgmmaMatmulBf16Store, COLUMNS=256, STAGES=3, ROW_GROUPS=2, CLUSTER=1]" at line 267
+            instantiation of "void wgmma_matmul_bf16_at<ROW_GROUPS,COLUMNS,STAGES,CLUSTER,EPILOGUE>(const Tensor &, const Tensor &, const Tensor &, const Tensor &, __nv_bool, __nv_bool, __nv_bool, const EPILOGUE &, int, int, int, int) [with ROW_GROUPS=2, COLUMNS=256, STAGES=3, CLUSTER=1, EPILOGUE=WgmmaMatmulBf16Store]" at line 135 of cuda/tests/bf16/prod/test_head_weight_grad_bf16.cu
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+cuda/tests/bf16/prod/../../../kernels/bf16/wgmma_matmul_bf16.cuh(489): warning #177-D: variable "STAGED_FLOATS" was declared but never referenced
+      constexpr int STAGED_FLOATS = 32 * STAGED_ROW_FLOATS;
+                    ^
+          detected during:
+            instantiation of "void wgmma_matmul_bf16_launch<LEFT_TURNED,RIGHT_TURNED,EPILOGUE,COLUMNS,STAGES,ROW_GROUPS,CLUSTER>(size_t, int, const CUtensorMap &, const CUtensorMap &, const CUtensorMap &, const CUtensorMap &, nv_bfloat16 *, const nv_bfloat16 *, int, int, int, __nv_bool, const EPILOGUE &, int, int, float *) [with LEFT_TURNED=false, RIGHT_TURNED=false, EPILOGUE=WgmmaMatmulBf16Store, COLUMNS=256, STAGES=3, ROW_GROUPS=2, CLUSTER=1]" at line 267
+            instantiation of "void wgmma_matmul_bf16_at<ROW_GROUPS,COLUMNS,STAGES,CLUSTER,EPILOGUE>(const Tensor &, const Tensor &, const Tensor &, const Tensor &, __nv_bool, __nv_bool, __nv_bool, const EPILOGUE &, int, int, int, int) [with ROW_GROUPS=2, COLUMNS=256, STAGES=3, CLUSTER=1, EPILOGUE=WgmmaMatmulBf16Store]" at line 135 of cuda/tests/bf16/prod/test_head_weight_grad_bf16.cu
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.
+ptxas info    : (C7508) Potential Performance Loss: 'setmaxnreg' ignored; unable to determine register count at entry.

@@ -1,0 +1,263 @@
+log: cuda/tests/results/H100/mlp_down_weight_grad_bf16_2026-11-28_134718.txt
+GPU: NVIDIA H100 PCIe   compute 9.0   114 SMs   85.0 GB   peak memory bandwidth 2039 GB/s   peak bfloat16 819 TFLOPS   CUDA 12.8
+
+
+time_against_cublas
+    mlp down weight grad: output {1536, 6144}, a sum of 16384: 309.2 GFLOP
+    average of steps 3..20:            ms     TFLOPS   of bf16 peak
+        mine (this file's setting)     0.668      463.2     56.5%
+        PyTorch (cuBLAS)               0.622      496.8     60.6%
+    cuBLAS takes 0.93x as long as mine
+
+time_each_square
+    ms, average of rounds 3..20; warpgroups x columns x sets of tiles
+        1 x  64 x 1      2.690 ms    114.9 TFLOPS
+        1 x  64 x 2      2.543 ms    121.6 TFLOPS
+        1 x  64 x 3      1.402 ms    220.5 TFLOPS
+        1 x  64 x 4      1.139 ms    271.6 TFLOPS
+        1 x 128 x 1      1.638 ms    188.8 TFLOPS
+        1 x 128 x 2      1.455 ms    212.5 TFLOPS
+        1 x 128 x 3      0.933 ms    331.3 TFLOPS
+        1 x 128 x 4      1.036 ms    298.4 TFLOPS
+        1 x 256 x 1      2.029 ms    152.4 TFLOPS
+        1 x 256 x 2      1.597 ms    193.7 TFLOPS
+        1 x 256 x 3      0.933 ms    331.6 TFLOPS
+        1 x 256 x 4      0.832 ms    371.8 TFLOPS
+        2 x  64 x 1      1.825 ms    169.4 TFLOPS
+        2 x  64 x 2      1.731 ms    178.7 TFLOPS
+        2 x  64 x 3      1.063 ms    290.9 TFLOPS
+        2 x  64 x 4      1.159 ms    266.9 TFLOPS
+        2 x 128 x 1      2.022 ms    153.0 TFLOPS
+        2 x 128 x 2      1.699 ms    182.0 TFLOPS
+        2 x 128 x 3      0.969 ms    319.2 TFLOPS
+        2 x 128 x 4      0.862 ms    358.6 TFLOPS
+        2 x 256 x 1      1.362 ms    227.1 TFLOPS
+        2 x 256 x 2      0.955 ms    323.8 TFLOPS
+        2 x 256 x 3      0.691 ms    447.4 TFLOPS   (this file's)
+    fastest: 2 x 256 x 3
+
+time_each_choice
+    ms, average of rounds 3..20, at 2 x 256 x 3
+        clusters of 1,  1 rows a group, persistent    , 0 splits       0.771 ms    400.9 TFLOPS
+        clusters of 1,  1 rows a group, persistent    , 1 splits       0.769 ms    402.3 TFLOPS
+        clusters of 1,  1 rows a group, persistent    , 2 splits       0.862 ms    358.7 TFLOPS
+        clusters of 1,  1 rows a group, persistent    , 3 splits       0.826 ms    374.3 TFLOPS
+        clusters of 1,  1 rows a group, persistent    , 4 splits       0.899 ms    344.1 TFLOPS
+        clusters of 1,  1 rows a group, persistent    , 5 splits       0.905 ms    341.8 TFLOPS
+        clusters of 1,  1 rows a group, persistent    , 6 splits       0.973 ms    317.9 TFLOPS
+        clusters of 1,  1 rows a group, persistent    , 7 splits       0.994 ms    311.0 TFLOPS
+        clusters of 1,  1 rows a group, persistent    , 8 splits       1.048 ms    295.0 TFLOPS
+        clusters of 1,  1 rows a group, persistent    , 12 splits      1.168 ms    264.8 TFLOPS
+        clusters of 1,  1 rows a group, persistent    , 16 splits      1.310 ms    236.0 TFLOPS
+        clusters of 1,  1 rows a group, one a square  , 0 splits       0.776 ms    398.6 TFLOPS
+        clusters of 1,  1 rows a group, one a square  , 1 splits       0.775 ms    399.0 TFLOPS
+        clusters of 1,  1 rows a group, one a square  , 2 splits       0.867 ms    356.7 TFLOPS
+        clusters of 1,  1 rows a group, one a square  , 3 splits       0.835 ms    370.3 TFLOPS
+        clusters of 1,  1 rows a group, one a square  , 4 splits       0.913 ms    338.5 TFLOPS
+        clusters of 1,  1 rows a group, one a square  , 5 splits       0.926 ms    333.8 TFLOPS
+        clusters of 1,  1 rows a group, one a square  , 6 splits       0.999 ms    309.4 TFLOPS
+        clusters of 1,  1 rows a group, one a square  , 7 splits       1.029 ms    300.4 TFLOPS
+        clusters of 1,  1 rows a group, one a square  , 8 splits       1.102 ms    280.5 TFLOPS
+        clusters of 1,  1 rows a group, one a square  , 12 splits      1.277 ms    242.2 TFLOPS
+        clusters of 1,  1 rows a group, one a square  , 16 splits      1.427 ms    216.7 TFLOPS
+        clusters of 1,  4 rows a group, persistent    , 0 splits       0.781 ms    395.9 TFLOPS
+        clusters of 1,  4 rows a group, persistent    , 1 splits       0.780 ms    396.4 TFLOPS
+        clusters of 1,  4 rows a group, persistent    , 2 splits       0.857 ms    360.7 TFLOPS
+        clusters of 1,  4 rows a group, persistent    , 3 splits       0.820 ms    377.3 TFLOPS
+        clusters of 1,  4 rows a group, persistent    , 4 splits       0.888 ms    348.3 TFLOPS
+        clusters of 1,  4 rows a group, persistent    , 5 splits       0.896 ms    345.2 TFLOPS
+        clusters of 1,  4 rows a group, persistent    , 6 splits       0.961 ms    322.0 TFLOPS
+        clusters of 1,  4 rows a group, persistent    , 7 splits       0.978 ms    316.2 TFLOPS
+        clusters of 1,  4 rows a group, persistent    , 8 splits       1.018 ms    303.8 TFLOPS
+        clusters of 1,  4 rows a group, persistent    , 12 splits      1.144 ms    270.2 TFLOPS
+        clusters of 1,  4 rows a group, persistent    , 16 splits      1.288 ms    240.1 TFLOPS
+        clusters of 1,  4 rows a group, one a square  , 0 splits       0.799 ms    387.1 TFLOPS
+        clusters of 1,  4 rows a group, one a square  , 1 splits       0.800 ms    386.5 TFLOPS
+        clusters of 1,  4 rows a group, one a square  , 2 splits       0.886 ms    349.1 TFLOPS
+        clusters of 1,  4 rows a group, one a square  , 3 splits       0.850 ms    363.7 TFLOPS
+        clusters of 1,  4 rows a group, one a square  , 4 splits       0.927 ms    333.7 TFLOPS
+        clusters of 1,  4 rows a group, one a square  , 5 splits       0.933 ms    331.3 TFLOPS
+        clusters of 1,  4 rows a group, one a square  , 6 splits       1.008 ms    306.8 TFLOPS
+        clusters of 1,  4 rows a group, one a square  , 7 splits       1.034 ms    299.1 TFLOPS
+        clusters of 1,  4 rows a group, one a square  , 8 splits       1.103 ms    280.3 TFLOPS
+        clusters of 1,  4 rows a group, one a square  , 12 splits      1.228 ms    251.9 TFLOPS
+        clusters of 1,  4 rows a group, one a square  , 16 splits      1.385 ms    223.3 TFLOPS
+        clusters of 1, 16 rows a group, persistent    , 0 splits       0.803 ms    385.3 TFLOPS
+        clusters of 1, 16 rows a group, persistent    , 1 splits       0.802 ms    385.4 TFLOPS
+        clusters of 1, 16 rows a group, persistent    , 2 splits       0.867 ms    356.8 TFLOPS
+        clusters of 1, 16 rows a group, persistent    , 3 splits       0.824 ms    375.5 TFLOPS
+        clusters of 1, 16 rows a group, persistent    , 4 splits       0.879 ms    351.8 TFLOPS
+        clusters of 1, 16 rows a group, persistent    , 5 splits       0.884 ms    349.7 TFLOPS
+        clusters of 1, 16 rows a group, persistent    , 6 splits       0.939 ms    329.4 TFLOPS
+        clusters of 1, 16 rows a group, persistent    , 7 splits       0.956 ms    323.4 TFLOPS
+        clusters of 1, 16 rows a group, persistent    , 8 splits       1.009 ms    306.6 TFLOPS
+        clusters of 1, 16 rows a group, persistent    , 12 splits      1.153 ms    268.2 TFLOPS
+        clusters of 1, 16 rows a group, persistent    , 16 splits      1.297 ms    238.5 TFLOPS
+        clusters of 1, 16 rows a group, one a square  , 0 splits       0.812 ms    380.8 TFLOPS
+        clusters of 1, 16 rows a group, one a square  , 1 splits       0.812 ms    380.8 TFLOPS
+        clusters of 1, 16 rows a group, one a square  , 2 splits       0.880 ms    351.4 TFLOPS
+        clusters of 1, 16 rows a group, one a square  , 3 splits       0.840 ms    368.0 TFLOPS
+        clusters of 1, 16 rows a group, one a square  , 4 splits       0.901 ms    343.1 TFLOPS
+        clusters of 1, 16 rows a group, one a square  , 5 splits       0.912 ms    339.0 TFLOPS
+        clusters of 1, 16 rows a group, one a square  , 6 splits       0.969 ms    319.0 TFLOPS
+        clusters of 1, 16 rows a group, one a square  , 7 splits       0.995 ms    310.8 TFLOPS
+        clusters of 1, 16 rows a group, one a square  , 8 splits       1.049 ms    294.7 TFLOPS
+        clusters of 1, 16 rows a group, one a square  , 12 splits      1.216 ms    254.3 TFLOPS
+        clusters of 1, 16 rows a group, one a square  , 16 splits      1.388 ms    222.8 TFLOPS
+        clusters of 1, 64 rows a group, persistent    , 0 splits       0.812 ms    380.8 TFLOPS
+        clusters of 1, 64 rows a group, persistent    , 1 splits       0.813 ms    380.1 TFLOPS
+        clusters of 1, 64 rows a group, persistent    , 2 splits       0.877 ms    352.6 TFLOPS
+        clusters of 1, 64 rows a group, persistent    , 3 splits       0.833 ms    371.4 TFLOPS
+        clusters of 1, 64 rows a group, persistent    , 4 splits       0.890 ms    347.3 TFLOPS
+        clusters of 1, 64 rows a group, persistent    , 5 splits       0.892 ms    346.6 TFLOPS
+        clusters of 1, 64 rows a group, persistent    , 6 splits       0.948 ms    326.3 TFLOPS
+        clusters of 1, 64 rows a group, persistent    , 7 splits       0.964 ms    320.8 TFLOPS
+        clusters of 1, 64 rows a group, persistent    , 8 splits       1.015 ms    304.7 TFLOPS
+        clusters of 1, 64 rows a group, persistent    , 12 splits      1.160 ms    266.7 TFLOPS
+        clusters of 1, 64 rows a group, persistent    , 16 splits      1.305 ms    237.0 TFLOPS
+        clusters of 1, 64 rows a group, one a square  , 0 splits       0.819 ms    377.5 TFLOPS
+        clusters of 1, 64 rows a group, one a square  , 1 splits       0.818 ms    377.8 TFLOPS
+        clusters of 1, 64 rows a group, one a square  , 2 splits       0.885 ms    349.4 TFLOPS
+        clusters of 1, 64 rows a group, one a square  , 3 splits       0.847 ms    365.3 TFLOPS
+        clusters of 1, 64 rows a group, one a square  , 4 splits       0.905 ms    341.5 TFLOPS
+        clusters of 1, 64 rows a group, one a square  , 5 splits       0.917 ms    337.1 TFLOPS
+        clusters of 1, 64 rows a group, one a square  , 6 splits       0.972 ms    318.0 TFLOPS
+        clusters of 1, 64 rows a group, one a square  , 7 splits       0.998 ms    309.8 TFLOPS
+        clusters of 1, 64 rows a group, one a square  , 8 splits       1.050 ms    294.4 TFLOPS
+        clusters of 1, 64 rows a group, one a square  , 12 splits      1.216 ms    254.3 TFLOPS
+        clusters of 1, 64 rows a group, one a square  , 16 splits      1.385 ms    223.2 TFLOPS
+        clusters of 2,  1 rows a group, persistent    , 0 splits       0.851 ms    363.4 TFLOPS
+        clusters of 2,  1 rows a group, persistent    , 1 splits       0.848 ms    364.5 TFLOPS
+        clusters of 2,  1 rows a group, persistent    , 2 splits       0.949 ms    325.9 TFLOPS
+        clusters of 2,  1 rows a group, persistent    , 3 splits       0.909 ms    340.3 TFLOPS
+        clusters of 2,  1 rows a group, persistent    , 4 splits       0.980 ms    315.5 TFLOPS
+        clusters of 2,  1 rows a group, persistent    , 5 splits       0.994 ms    311.1 TFLOPS
+        clusters of 2,  1 rows a group, persistent    , 6 splits       1.060 ms    291.8 TFLOPS
+        clusters of 2,  1 rows a group, persistent    , 7 splits       1.082 ms    285.7 TFLOPS
+        clusters of 2,  1 rows a group, persistent    , 8 splits       1.129 ms    273.8 TFLOPS
+        clusters of 2,  1 rows a group, persistent    , 12 splits      1.262 ms    245.0 TFLOPS
+        clusters of 2,  1 rows a group, persistent    , 16 splits      1.408 ms    219.7 TFLOPS
+        clusters of 2,  1 rows a group, one a square  , 0 splits       0.849 ms    364.1 TFLOPS
+        clusters of 2,  1 rows a group, one a square  , 1 splits       0.848 ms    364.7 TFLOPS
+        clusters of 2,  1 rows a group, one a square  , 2 splits       0.966 ms    320.0 TFLOPS
+        clusters of 2,  1 rows a group, one a square  , 3 splits       0.934 ms    331.0 TFLOPS
+        clusters of 2,  1 rows a group, one a square  , 4 splits       1.022 ms    302.6 TFLOPS
+        clusters of 2,  1 rows a group, one a square  , 5 splits       1.036 ms    298.4 TFLOPS
+        clusters of 2,  1 rows a group, one a square  , 6 splits       1.121 ms    275.9 TFLOPS
+        clusters of 2,  1 rows a group, one a square  , 7 splits       1.150 ms    268.8 TFLOPS
+        clusters of 2,  1 rows a group, one a square  , 8 splits       1.228 ms    251.8 TFLOPS
+        clusters of 2,  1 rows a group, one a square  , 12 splits      1.404 ms    220.3 TFLOPS
+        clusters of 2,  1 rows a group, one a square  , 16 splits      1.578 ms    196.0 TFLOPS
+        clusters of 2,  4 rows a group, persistent    , 0 splits       0.839 ms    368.7 TFLOPS
+        clusters of 2,  4 rows a group, persistent    , 1 splits       0.838 ms    368.8 TFLOPS
+        clusters of 2,  4 rows a group, persistent    , 2 splits       0.930 ms    332.4 TFLOPS
+        clusters of 2,  4 rows a group, persistent    , 3 splits       0.881 ms    351.1 TFLOPS
+        clusters of 2,  4 rows a group, persistent    , 4 splits       0.950 ms    325.6 TFLOPS
+        clusters of 2,  4 rows a group, persistent    , 5 splits       0.952 ms    324.9 TFLOPS
+        clusters of 2,  4 rows a group, persistent    , 6 splits       1.016 ms    304.5 TFLOPS
+        clusters of 2,  4 rows a group, persistent    , 7 splits       1.028 ms    300.8 TFLOPS
+        clusters of 2,  4 rows a group, persistent    , 8 splits       1.083 ms    285.5 TFLOPS
+        clusters of 2,  4 rows a group, persistent    , 12 splits      1.216 ms    254.2 TFLOPS
+        clusters of 2,  4 rows a group, persistent    , 16 splits      1.364 ms    226.7 TFLOPS
+        clusters of 2,  4 rows a group, one a square  , 0 splits       0.838 ms    369.0 TFLOPS
+        clusters of 2,  4 rows a group, one a square  , 1 splits       0.837 ms    369.4 TFLOPS
+        clusters of 2,  4 rows a group, one a square  , 2 splits       0.939 ms    329.3 TFLOPS
+        clusters of 2,  4 rows a group, one a square  , 3 splits       0.913 ms    338.9 TFLOPS
+        clusters of 2,  4 rows a group, one a square  , 4 splits       0.990 ms    312.3 TFLOPS
+        clusters of 2,  4 rows a group, one a square  , 5 splits       1.007 ms    307.0 TFLOPS
+        clusters of 2,  4 rows a group, one a square  , 6 splits       1.080 ms    286.4 TFLOPS
+        clusters of 2,  4 rows a group, one a square  , 7 splits       1.104 ms    280.0 TFLOPS
+        clusters of 2,  4 rows a group, one a square  , 8 splits       1.162 ms    266.2 TFLOPS
+        clusters of 2,  4 rows a group, one a square  , 12 splits      1.349 ms    229.2 TFLOPS
+        clusters of 2,  4 rows a group, one a square  , 16 splits      1.541 ms    200.7 TFLOPS
+        clusters of 2, 16 rows a group, persistent    , 0 splits       0.830 ms    372.4 TFLOPS
+        clusters of 2, 16 rows a group, persistent    , 1 splits       0.830 ms    372.5 TFLOPS
+        clusters of 2, 16 rows a group, persistent    , 2 splits       0.916 ms    337.6 TFLOPS
+        clusters of 2, 16 rows a group, persistent    , 3 splits       0.867 ms    356.8 TFLOPS
+        clusters of 2, 16 rows a group, persistent    , 4 splits       0.927 ms    333.7 TFLOPS
+        clusters of 2, 16 rows a group, persistent    , 5 splits       0.928 ms    333.4 TFLOPS
+        clusters of 2, 16 rows a group, persistent    , 6 splits       0.984 ms    314.1 TFLOPS
+        clusters of 2, 16 rows a group, persistent    , 7 splits       0.997 ms    310.3 TFLOPS
+        clusters of 2, 16 rows a group, persistent    , 8 splits       1.049 ms    294.9 TFLOPS
+        clusters of 2, 16 rows a group, persistent    , 12 splits      1.196 ms    258.6 TFLOPS
+        clusters of 2, 16 rows a group, persistent    , 16 splits      1.344 ms    230.1 TFLOPS
+        clusters of 2, 16 rows a group, one a square  , 0 splits       0.826 ms    374.2 TFLOPS
+        clusters of 2, 16 rows a group, one a square  , 1 splits       0.827 ms    373.9 TFLOPS
+        clusters of 2, 16 rows a group, one a square  , 2 splits       0.918 ms    336.7 TFLOPS
+        clusters of 2, 16 rows a group, one a square  , 3 splits       0.891 ms    347.0 TFLOPS
+        clusters of 2, 16 rows a group, one a square  , 4 splits       0.958 ms    322.9 TFLOPS
+        clusters of 2, 16 rows a group, one a square  , 5 splits       0.978 ms    316.1 TFLOPS
+        clusters of 2, 16 rows a group, one a square  , 6 splits       1.036 ms    298.5 TFLOPS
+        clusters of 2, 16 rows a group, one a square  , 7 splits       1.070 ms    289.1 TFLOPS
+        clusters of 2, 16 rows a group, one a square  , 8 splits       1.121 ms    275.8 TFLOPS
+        clusters of 2, 16 rows a group, one a square  , 12 splits      1.312 ms    235.6 TFLOPS
+        clusters of 2, 16 rows a group, one a square  , 16 splits      1.502 ms    205.8 TFLOPS
+        clusters of 2, 64 rows a group, persistent    , 0 splits       0.813 ms    380.2 TFLOPS
+        clusters of 2, 64 rows a group, persistent    , 1 splits       0.813 ms    380.4 TFLOPS
+        clusters of 2, 64 rows a group, persistent    , 2 splits       0.899 ms    343.8 TFLOPS
+        clusters of 2, 64 rows a group, persistent    , 3 splits       0.852 ms    362.9 TFLOPS
+        clusters of 2, 64 rows a group, persistent    , 4 splits       0.911 ms    339.5 TFLOPS
+        clusters of 2, 64 rows a group, persistent    , 5 splits       0.911 ms    339.5 TFLOPS
+        clusters of 2, 64 rows a group, persistent    , 6 splits       0.969 ms    319.2 TFLOPS
+        clusters of 2, 64 rows a group, persistent    , 7 splits       0.980 ms    315.5 TFLOPS
+        clusters of 2, 64 rows a group, persistent    , 8 splits       1.034 ms    299.1 TFLOPS
+        clusters of 2, 64 rows a group, persistent    , 12 splits      1.181 ms    261.8 TFLOPS
+        clusters of 2, 64 rows a group, persistent    , 16 splits      1.329 ms    232.7 TFLOPS
+        clusters of 2, 64 rows a group, one a square  , 0 splits       0.814 ms    380.0 TFLOPS
+        clusters of 2, 64 rows a group, one a square  , 1 splits       0.814 ms    379.9 TFLOPS
+        clusters of 2, 64 rows a group, one a square  , 2 splits       0.906 ms    341.5 TFLOPS
+        clusters of 2, 64 rows a group, one a square  , 3 splits       0.882 ms    350.7 TFLOPS
+        clusters of 2, 64 rows a group, one a square  , 4 splits       0.948 ms    326.2 TFLOPS
+        clusters of 2, 64 rows a group, one a square  , 5 splits       0.966 ms    320.0 TFLOPS
+        clusters of 2, 64 rows a group, one a square  , 6 splits       1.024 ms    302.1 TFLOPS
+        clusters of 2, 64 rows a group, one a square  , 7 splits       1.059 ms    292.1 TFLOPS
+        clusters of 2, 64 rows a group, one a square  , 8 splits       1.108 ms    279.2 TFLOPS
+        clusters of 2, 64 rows a group, one a square  , 12 splits      1.295 ms    238.8 TFLOPS
+        clusters of 2, 64 rows a group, one a square  , 16 splits      1.482 ms    208.7 TFLOPS
+        clusters of 1,  1 rows a group, persistent    , stream-K       0.847 ms    365.1 TFLOPS
+        clusters of 1,  4 rows a group, persistent    , stream-K       0.896 ms    345.1 TFLOPS
+        clusters of 1, 16 rows a group, persistent    , stream-K       0.877 ms    352.7 TFLOPS
+        clusters of 1, 64 rows a group, persistent    , stream-K       0.877 ms    352.8 TFLOPS
+
+time_each_variant
+    ms, average of rounds 3..20, at 2 x 256 x 3
+        producer 24 registers, 0 steps in flight, 32 staged rows, padding  8      0.747 ms    413.8 TFLOPS
+        producer 24 registers, 1 steps in flight, 32 staged rows, padding  8      0.764 ms    404.5 TFLOPS
+        producer 24 registers, 2 steps in flight, 32 staged rows, padding  8      1.179 ms    262.2 TFLOPS
+        producer 32 registers, 0 steps in flight, 32 staged rows, padding  8      0.747 ms    414.2 TFLOPS
+        producer 32 registers, 1 steps in flight, 32 staged rows, padding  8      0.763 ms    405.1 TFLOPS
+        producer 32 registers, 2 steps in flight, 32 staged rows, padding  8      1.168 ms    264.7 TFLOPS
+        producer 40 registers, 0 steps in flight, 32 staged rows, padding  8      0.747 ms    413.9 TFLOPS
+        producer 40 registers, 1 steps in flight, 32 staged rows, padding  8      0.763 ms    405.1 TFLOPS
+        producer 40 registers, 2 steps in flight, 32 staged rows, padding  8      1.150 ms    268.9 TFLOPS
+        producer 48 registers, 0 steps in flight, 32 staged rows, padding  8      0.747 ms    414.1 TFLOPS
+        producer 48 registers, 1 steps in flight, 32 staged rows, padding  8      0.764 ms    404.8 TFLOPS
+        producer 48 registers, 2 steps in flight, 32 staged rows, padding  8      1.157 ms    267.3 TFLOPS
+        producer 56 registers, 0 steps in flight, 32 staged rows, padding  8      0.748 ms    413.4 TFLOPS
+        producer 56 registers, 1 steps in flight, 32 staged rows, padding  8      0.765 ms    404.2 TFLOPS
+        producer 56 registers, 2 steps in flight, 32 staged rows, padding  8      1.167 ms    265.0 TFLOPS
+        producer 40 registers, 1 steps in flight, 16 staged rows, padding  0      0.767 ms    403.4 TFLOPS
+        producer 40 registers, 1 steps in flight, 16 staged rows, padding  4      0.765 ms    404.1 TFLOPS
+        producer 40 registers, 1 steps in flight, 16 staged rows, padding  8      0.765 ms    404.1 TFLOPS
+        producer 40 registers, 1 steps in flight, 16 staged rows, padding 16      0.765 ms    404.2 TFLOPS
+        producer 40 registers, 1 steps in flight, 32 staged rows, padding  0      0.766 ms    404.0 TFLOPS
+        producer 40 registers, 1 steps in flight, 32 staged rows, padding  4      0.765 ms    404.0 TFLOPS
+        producer 40 registers, 1 steps in flight, 32 staged rows, padding  8      0.765 ms    404.5 TFLOPS
+        producer 40 registers, 1 steps in flight, 32 staged rows, padding 16      0.765 ms    404.3 TFLOPS
+
+    for cuda/kernels/bf16/prod/mlp_down_weight_grad_bf16.cuh:
+#define MLP_DOWN_WEIGHT_GRAD_BF16_ROW_GROUPS 2
+#define MLP_DOWN_WEIGHT_GRAD_BF16_COLUMNS 256
+#define MLP_DOWN_WEIGHT_GRAD_BF16_STAGES 3
+#define MLP_DOWN_WEIGHT_GRAD_BF16_SPLITS 1
+#define MLP_DOWN_WEIGHT_GRAD_BF16_BLOCK_ROWS_PER_GROUP 1
+#define MLP_DOWN_WEIGHT_GRAD_BF16_CLUSTER 1
+#define MLP_DOWN_WEIGHT_GRAD_BF16_BLOCKS 0
+#define MLP_DOWN_WEIGHT_GRAD_BF16_SPLITS_SUM_THREADS_PER_BLOCK 256
+#define MLP_DOWN_WEIGHT_GRAD_BF16_PRODUCER_REGISTERS 32
+#define MLP_DOWN_WEIGHT_GRAD_BF16_IN_FLIGHT 0
+#define MLP_DOWN_WEIGHT_GRAD_BF16_STAGED_ROWS 32
+#define MLP_DOWN_WEIGHT_GRAD_BF16_STAGED_ROW_PADDING 8
+    (part 5's at this file's square: if parts 2 and 3 changed it, update the defines and run again)
+
+all tunes done
