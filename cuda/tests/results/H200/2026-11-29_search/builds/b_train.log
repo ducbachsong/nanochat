@@ -1,0 +1,51 @@
+cuda/tuners/qkv/../../kernels/wgmma_matmul_8bit.cuh(149): warning #1444-D: function "cuda::device::experimental::__4::fence_proxy_async_shared_cta" was declared deprecated ("Use cuda::ptx::fence_proxy_async instead")
+          cde::fence_proxy_async_shared_cta();
+               ^
+/usr/local/cuda-13.4/targets/x86_64-linux/include/cccl/cuda/barrier(264): note #3287-D: because of a "deprecated" attribute
+  __attribute__((deprecated("Use cuda::ptx::fence_proxy_async instead"))) 
+                 ^
+          detected during:
+            instantiation of "void wgmma_matmul_8bit(const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Tensor &, __nv_bool, const EPILOGUE &, int) [with EPILOGUE=GeluBf16ForwardEpilogue]" at line 386 of cuda/tuners/qkv/../../kernels/linear_8bit.cuh
+            instantiation of "void linear_8bit_forward(const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Linear8bitScratch &, const EPILOGUE &) [with EPILOGUE=GeluBf16ForwardEpilogue]" at line 229 of cuda/tuners/qkv/../../kernels/gelu_8bit.cuh
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+cuda/tuners/qkv/../../kernels/wgmma_matmul_8bit.cuh(168): warning #1444-D: function "cuda::device::experimental::__4::cp_async_bulk_tensor_2d_global_to_shared" was declared deprecated ("Use cuda::ptx::cp_async_bulk_tensor instead")
+              cde::cp_async_bulk_tensor_2d_global_to_shared(left_tile_list, &left_map_val, step_first_k_index_val,
+                   ^
+/usr/local/cuda-13.4/targets/x86_64-linux/include/cccl/cuda/barrier(125): note #3287-D: because of a "deprecated" attribute
+  __attribute__((deprecated("Use cuda::ptx::cp_async_bulk_tensor instead"))) 
+                 ^
+          detected during:
+            instantiation of "void wgmma_matmul_8bit(const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Tensor &, __nv_bool, const EPILOGUE &, int) [with EPILOGUE=GeluBf16ForwardEpilogue]" at line 386 of cuda/tuners/qkv/../../kernels/linear_8bit.cuh
+            instantiation of "void linear_8bit_forward(const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Linear8bitScratch &, const EPILOGUE &) [with EPILOGUE=GeluBf16ForwardEpilogue]" at line 229 of cuda/tuners/qkv/../../kernels/gelu_8bit.cuh
+
+cuda/tuners/qkv/../../kernels/wgmma_matmul_8bit.cuh(170): warning #1444-D: function "cuda::device::experimental::__4::cp_async_bulk_tensor_2d_global_to_shared" was declared deprecated ("Use cuda::ptx::cp_async_bulk_tensor instead")
+              cde::cp_async_bulk_tensor_2d_global_to_shared(right_tile_list, &right_map_val, step_first_k_index_val,
+                   ^
+/usr/local/cuda-13.4/targets/x86_64-linux/include/cccl/cuda/barrier(125): note #3287-D: because of a "deprecated" attribute
+  __attribute__((deprecated("Use cuda::ptx::cp_async_bulk_tensor instead"))) 
+                 ^
+          detected during:
+            instantiation of "void wgmma_matmul_8bit(const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Tensor &, __nv_bool, const EPILOGUE &, int) [with EPILOGUE=GeluBf16ForwardEpilogue]" at line 386 of cuda/tuners/qkv/../../kernels/linear_8bit.cuh
+            instantiation of "void linear_8bit_forward(const Tensor &, const Tensor &, const Tensor &, const Tensor &, const Linear8bitScratch &, const EPILOGUE &) [with EPILOGUE=GeluBf16ForwardEpilogue]" at line 229 of cuda/tuners/qkv/../../kernels/gelu_8bit.cuh
+
+cuda/tuners/qkv/../../kernels/wgmma_matmul.cuh(539): warning #1444-D: function "cuda::device::experimental::__4::fence_proxy_async_shared_cta" was declared deprecated ("Use cuda::ptx::fence_proxy_async instead")
+          cde::fence_proxy_async_shared_cta();
+               ^
+/usr/local/cuda-13.4/targets/x86_64-linux/include/cccl/cuda/barrier(264): note #3287-D: because of a "deprecated" attribute
+  __attribute__((deprecated("Use cuda::ptx::fence_proxy_async instead"))) 
+                 ^
+          detected during:
+            instantiation of "void wgmma_matmul_bf16_launch<LEFT_TURNED,RIGHT_TURNED,EPILOGUE,COLUMNS,STAGES,ROW_GROUPS,CLUSTER>(size_t, int, const CUtensorMap &, const CUtensorMap &, const CUtensorMap &, const CUtensorMap &, nv_bfloat16 *, const nv_bfloat16 *, int, int, int, __nv_bool, const EPILOGUE &, int, int, float *) [with LEFT_TURNED=false, RIGHT_TURNED=false, EPILOGUE=WgmmaMatmulBf16Store, COLUMNS=128, STAGES=3, ROW_GROUPS=1, CLUSTER=1]" at line 267
+            instantiation of "void wgmma_matmul_bf16_at<ROW_GROUPS,COLUMNS,STAGES,CLUSTER,EPILOGUE>(const Tensor &, const Tensor &, const Tensor &, const Tensor &, __nv_bool, __nv_bool, __nv_bool, const EPILOGUE &, int, int, int, int) [with ROW_GROUPS=1, COLUMNS=128, STAGES=3, CLUSTER=1, EPILOGUE=WgmmaMatmulBf16Store]" at line 187
+            instantiation of "void wgmma_matmul_bf16(const Tensor &, const Tensor &, const Tensor &, const Tensor &, __nv_bool, __nv_bool, __nv_bool, const EPILOGUE &) [with SETTING=WgmmaMatmulBf16Setting<1, 128, 3, 1, 64, 1, 0>, EPILOGUE=WgmmaMatmulBf16Store]" at line 256 of cuda/tuners/qkv/../../kernels/muon_8bit.cuh
+
+cuda/tuners/qkv/../../kernels/wgmma_matmul.cuh(489): warning #177-D: variable "STAGED_FLOATS" was declared but never referenced
+      constexpr int STAGED_FLOATS = 32 * STAGED_ROW_FLOATS;
+                    ^
+          detected during:
+            instantiation of "void wgmma_matmul_bf16_launch<LEFT_TURNED,RIGHT_TURNED,EPILOGUE,COLUMNS,STAGES,ROW_GROUPS,CLUSTER>(size_t, int, const CUtensorMap &, const CUtensorMap &, const CUtensorMap &, const CUtensorMap &, nv_bfloat16 *, const nv_bfloat16 *, int, int, int, __nv_bool, const EPILOGUE &, int, int, float *) [with LEFT_TURNED=false, RIGHT_TURNED=false, EPILOGUE=WgmmaMatmulBf16Store, COLUMNS=128, STAGES=3, ROW_GROUPS=1, CLUSTER=1]" at line 267
+            instantiation of "void wgmma_matmul_bf16_at<ROW_GROUPS,COLUMNS,STAGES,CLUSTER,EPILOGUE>(const Tensor &, const Tensor &, const Tensor &, const Tensor &, __nv_bool, __nv_bool, __nv_bool, const EPILOGUE &, int, int, int, int) [with ROW_GROUPS=1, COLUMNS=128, STAGES=3, CLUSTER=1, EPILOGUE=WgmmaMatmulBf16Store]" at line 187
+            instantiation of "void wgmma_matmul_bf16(const Tensor &, const Tensor &, const Tensor &, const Tensor &, __nv_bool, __nv_bool, __nv_bool, const EPILOGUE &) [with SETTING=WgmmaMatmulBf16Setting<1, 128, 3, 1, 64, 1, 0>, EPILOGUE=WgmmaMatmulBf16Store]" at line 256 of cuda/tuners/qkv/../../kernels/muon_8bit.cuh
+

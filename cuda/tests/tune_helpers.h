@@ -2,7 +2,9 @@
 #ifndef TESTS_TUNE_HELPERS_H
 #define TESTS_TUNE_HELPERS_H
 
-#include "../kernels/cuda_common.h" // cudaCheck
+#ifndef CUDA_COMMON_H                // cudaCheck: from the kernel's own folder (cuda/kernels/prod/), included first
+#error "include the kernel before tune_helpers.h: its folder's cuda_common.h gives cudaCheck"
+#endif
 #include "common/test_helpers.h"       // start_run_log
 
 #define TIMED_STEPS 20                   // steps (or updates, or norms) timed of each side

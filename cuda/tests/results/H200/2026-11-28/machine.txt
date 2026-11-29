@@ -1,5 +1,0 @@
-Ubuntu 26.04.1 LTS
-Build cuda_13.4.r13.4/compiler.38855100_0
-g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0
-torch 2.14.1+cu130 cuda 13.0
-NVIDIA H200, 1980 MHz, 700.00 W, 580.178.04, 143771 MiB

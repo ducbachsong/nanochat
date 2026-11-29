@@ -12,7 +12,11 @@ logs/
 
 # data: the token files (python/tokenizer/data/), PyTorch's reference numbers (cuda/tests/reference/), logs
 *.bin
+# ... but each kernel's trained tuner
+!cuda/tuners/*/model.bin
 *.csv
+# ... but each kernel's search: its timings and its GPU's occupancy
+!cuda/tuners/*/*.csv
 *.parquet
 *.safetensors
 python/tokenizer/data/tinyshakespeare/
