@@ -7,11 +7,13 @@
 #
 #     bash cuda/tests/tune_machine/run_search.sh                        # 16,384 tokens, width 1,536 (d24's micro-batch of 8)
 #     TOKENS=32768 WIDTH=2048 PRODUCTS="qkv mlp_up" bash cuda/tests/tune_machine/run_search.sh
+#     SEARCH_OPTIONS="--unlimited" bash cuda/tests/tune_machine/run_search.sh   # each search until every setting is timed
 set -u
 cd "$(dirname "$0")/../../.."
 PRODUCTS=${PRODUCTS:-"qkv attention_output mlp_up mlp_down head qkv_input_grad attention_output_input_grad mlp_up_input_grad mlp_down_input_grad head_input_grad qkv_weight_grad attention_output_weight_grad mlp_up_weight_grad mlp_down_weight_grad head_weight_grad"}
 TOKENS=${TOKENS:-16384}
 WIDTH=${WIDTH:-1536}
+SEARCH_OPTIONS=${SEARCH_OPTIONS:-}                        # passed to each search: --unlimited, --patience 5, ...
 BUILD_JOBS=${BUILD_JOBS:-8}
 NVCC_FLAGS="-O3 -std=c++17 -gencode arch=compute_90a,code=sm_90a"
 export PATH=/usr/local/cuda/bin:$PATH
@@ -31,7 +33,7 @@ wait
 # 2. each kernel's search, one after another (they share the GPU)
 for product in $PRODUCTS; do
     [ -x bin/train_${product} ] && [ -x bin/collect_${product}_8bit ] || { echo "skipped $product: not built"; continue; }
-    ./bin/train_${product} search --tokens "$TOKENS" --width "$WIDTH" > "$OUT/search_${product}.txt" 2>&1 \
+    ./bin/train_${product} search --tokens "$TOKENS" --width "$WIDTH" $SEARCH_OPTIONS > "$OUT/search_${product}.txt" 2>&1 \
         && tail -16 "$OUT/search_${product}.txt" || echo "FAILED $product (see $OUT/search_${product}.txt)"
 done
 echo "ALL_DONE: $OUT"

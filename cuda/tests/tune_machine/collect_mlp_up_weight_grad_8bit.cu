@@ -2,9 +2,12 @@
 // model size, a CSV line each: mlp_up_weight_grad's tuner's data (cuda/tuners/mlp_up_weight_grad/). Its settings are cuda/tuners/mlp_up_weight_grad/space_mlp_up_weight_grad.cuh's; change both together.
 #include <string>
 #include <algorithm>
+#include <array>
 #include <random>
+#include <utility>                     // std::index_sequence
 #include <vector>
 #include "../../kernels/prod/mlp_up_weight_grad_8bit.cuh"
+#include "../../tuners/mlp_up_weight_grad/grid_mlp_up_weight_grad.cuh"   // the compiled grid: the trainer's space_mlp_up_weight_grad.cuh lists the same
 #include "../common/test_helpers.h"          // print_test_name
 #include "../tune_helpers.h"          // gpu_milliseconds, peak_bf16_flops, start_tune_log
 
@@ -39,9 +42,9 @@ static Tensor random_bf16_tensor(const Shape &shape_list)
 /// The product's operands, outputs and copies at GPT-2's size.
 struct Product
 {
-    Tensor output_grad_tensor = random_bf16_tensor({SUM_LENGTH, ROWS});
-    Tensor input_tensor = random_bf16_tensor({SUM_LENGTH, COLUMNS});
-    Tensor output_tensor = Tensor::zeros({ROWS, COLUMNS}, DType::BFloat16);
+    Tensor output_grad_tensor = random_bf16_tensor({(size_t)SUM_LENGTH, (size_t)ROWS});
+    Tensor input_tensor = random_bf16_tensor({(size_t)SUM_LENGTH, (size_t)COLUMNS});
+    Tensor output_tensor = Tensor::zeros({(size_t)ROWS, (size_t)COLUMNS}, DType::BFloat16);
     MlpUpWeightGrad8bitCopies copies_val = MlpUpWeightGrad8bitCopies(ROWS, COLUMNS, SUM_LENGTH);
 };
 
@@ -97,221 +100,37 @@ struct Compiled
     int (*blocks_at_once_ptr)(void);
 };
 
-/// Every compiled setting: cuda/tuners/mlp_up_weight_grad/space_mlp_up_weight_grad.cuh's tuner_compiled_settings (the grid at the file's promotion and staged
-/// store, then those varied around a few squares).
-static const Compiled COMPILED_LIST[] = {
-    {1, 64, 1, 1, 48, 0, 0, 0, 64, 8, setting_at<1, 64, 1, 1, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<1, 64, 1, 1, 48, 0, 0, 0, 64, 8>},
-    {1, 64, 1, 2, 48, 0, 0, 0, 64, 8, setting_at<1, 64, 1, 2, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<1, 64, 1, 2, 48, 0, 0, 0, 64, 8>},
-    {1, 64, 2, 1, 48, 0, 0, 0, 64, 8, setting_at<1, 64, 2, 1, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<1, 64, 2, 1, 48, 0, 0, 0, 64, 8>},
-    {1, 64, 2, 1, 48, 1, 0, 0, 64, 8, setting_at<1, 64, 2, 1, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<1, 64, 2, 1, 48, 1, 0, 0, 64, 8>},
-    {1, 64, 2, 2, 48, 0, 0, 0, 64, 8, setting_at<1, 64, 2, 2, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<1, 64, 2, 2, 48, 0, 0, 0, 64, 8>},
-    {1, 64, 2, 2, 48, 1, 0, 0, 64, 8, setting_at<1, 64, 2, 2, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<1, 64, 2, 2, 48, 1, 0, 0, 64, 8>},
-    {1, 64, 3, 1, 48, 0, 0, 0, 64, 8, setting_at<1, 64, 3, 1, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<1, 64, 3, 1, 48, 0, 0, 0, 64, 8>},
-    {1, 64, 3, 1, 48, 1, 0, 0, 64, 8, setting_at<1, 64, 3, 1, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<1, 64, 3, 1, 48, 1, 0, 0, 64, 8>},
-    {1, 64, 3, 1, 48, 2, 0, 0, 64, 8, setting_at<1, 64, 3, 1, 48, 2, 0, 0, 64, 8>, blocks_at_once_at<1, 64, 3, 1, 48, 2, 0, 0, 64, 8>},
-    {1, 64, 3, 2, 48, 0, 0, 0, 64, 8, setting_at<1, 64, 3, 2, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<1, 64, 3, 2, 48, 0, 0, 0, 64, 8>},
-    {1, 64, 3, 2, 48, 1, 0, 0, 64, 8, setting_at<1, 64, 3, 2, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<1, 64, 3, 2, 48, 1, 0, 0, 64, 8>},
-    {1, 64, 3, 2, 48, 2, 0, 0, 64, 8, setting_at<1, 64, 3, 2, 48, 2, 0, 0, 64, 8>, blocks_at_once_at<1, 64, 3, 2, 48, 2, 0, 0, 64, 8>},
-    {1, 64, 4, 1, 48, 0, 0, 0, 64, 8, setting_at<1, 64, 4, 1, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<1, 64, 4, 1, 48, 0, 0, 0, 64, 8>},
-    {1, 64, 4, 1, 48, 1, 0, 0, 64, 8, setting_at<1, 64, 4, 1, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<1, 64, 4, 1, 48, 1, 0, 0, 64, 8>},
-    {1, 64, 4, 1, 48, 2, 0, 0, 64, 8, setting_at<1, 64, 4, 1, 48, 2, 0, 0, 64, 8>, blocks_at_once_at<1, 64, 4, 1, 48, 2, 0, 0, 64, 8>},
-    {1, 64, 4, 1, 48, 3, 0, 0, 64, 8, setting_at<1, 64, 4, 1, 48, 3, 0, 0, 64, 8>, blocks_at_once_at<1, 64, 4, 1, 48, 3, 0, 0, 64, 8>},
-    {1, 64, 4, 2, 48, 0, 0, 0, 64, 8, setting_at<1, 64, 4, 2, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<1, 64, 4, 2, 48, 0, 0, 0, 64, 8>},
-    {1, 64, 4, 2, 48, 1, 0, 0, 64, 8, setting_at<1, 64, 4, 2, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<1, 64, 4, 2, 48, 1, 0, 0, 64, 8>},
-    {1, 64, 4, 2, 48, 2, 0, 0, 64, 8, setting_at<1, 64, 4, 2, 48, 2, 0, 0, 64, 8>, blocks_at_once_at<1, 64, 4, 2, 48, 2, 0, 0, 64, 8>},
-    {1, 64, 4, 2, 48, 3, 0, 0, 64, 8, setting_at<1, 64, 4, 2, 48, 3, 0, 0, 64, 8>, blocks_at_once_at<1, 64, 4, 2, 48, 3, 0, 0, 64, 8>},
-    {1, 128, 1, 1, 48, 0, 0, 0, 64, 8, setting_at<1, 128, 1, 1, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<1, 128, 1, 1, 48, 0, 0, 0, 64, 8>},
-    {1, 128, 1, 2, 48, 0, 0, 0, 64, 8, setting_at<1, 128, 1, 2, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<1, 128, 1, 2, 48, 0, 0, 0, 64, 8>},
-    {1, 128, 2, 1, 48, 0, 0, 0, 64, 8, setting_at<1, 128, 2, 1, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<1, 128, 2, 1, 48, 0, 0, 0, 64, 8>},
-    {1, 128, 2, 1, 48, 1, 0, 0, 64, 8, setting_at<1, 128, 2, 1, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<1, 128, 2, 1, 48, 1, 0, 0, 64, 8>},
-    {1, 128, 2, 2, 48, 0, 0, 0, 64, 8, setting_at<1, 128, 2, 2, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<1, 128, 2, 2, 48, 0, 0, 0, 64, 8>},
-    {1, 128, 2, 2, 48, 1, 0, 0, 64, 8, setting_at<1, 128, 2, 2, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<1, 128, 2, 2, 48, 1, 0, 0, 64, 8>},
-    {1, 128, 3, 1, 48, 0, 0, 0, 64, 8, setting_at<1, 128, 3, 1, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<1, 128, 3, 1, 48, 0, 0, 0, 64, 8>},
-    {1, 128, 3, 1, 48, 1, 0, 0, 64, 8, setting_at<1, 128, 3, 1, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<1, 128, 3, 1, 48, 1, 0, 0, 64, 8>},
-    {1, 128, 3, 1, 48, 2, 0, 0, 64, 8, setting_at<1, 128, 3, 1, 48, 2, 0, 0, 64, 8>, blocks_at_once_at<1, 128, 3, 1, 48, 2, 0, 0, 64, 8>},
-    {1, 128, 3, 2, 48, 0, 0, 0, 64, 8, setting_at<1, 128, 3, 2, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<1, 128, 3, 2, 48, 0, 0, 0, 64, 8>},
-    {1, 128, 3, 2, 48, 1, 0, 0, 64, 8, setting_at<1, 128, 3, 2, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<1, 128, 3, 2, 48, 1, 0, 0, 64, 8>},
-    {1, 128, 3, 2, 48, 2, 0, 0, 64, 8, setting_at<1, 128, 3, 2, 48, 2, 0, 0, 64, 8>, blocks_at_once_at<1, 128, 3, 2, 48, 2, 0, 0, 64, 8>},
-    {1, 128, 4, 1, 48, 0, 0, 0, 64, 8, setting_at<1, 128, 4, 1, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<1, 128, 4, 1, 48, 0, 0, 0, 64, 8>},
-    {1, 128, 4, 1, 48, 1, 0, 0, 64, 8, setting_at<1, 128, 4, 1, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<1, 128, 4, 1, 48, 1, 0, 0, 64, 8>},
-    {1, 128, 4, 1, 48, 2, 0, 0, 64, 8, setting_at<1, 128, 4, 1, 48, 2, 0, 0, 64, 8>, blocks_at_once_at<1, 128, 4, 1, 48, 2, 0, 0, 64, 8>},
-    {1, 128, 4, 1, 48, 3, 0, 0, 64, 8, setting_at<1, 128, 4, 1, 48, 3, 0, 0, 64, 8>, blocks_at_once_at<1, 128, 4, 1, 48, 3, 0, 0, 64, 8>},
-    {1, 128, 4, 2, 48, 0, 0, 0, 64, 8, setting_at<1, 128, 4, 2, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<1, 128, 4, 2, 48, 0, 0, 0, 64, 8>},
-    {1, 128, 4, 2, 48, 1, 0, 0, 64, 8, setting_at<1, 128, 4, 2, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<1, 128, 4, 2, 48, 1, 0, 0, 64, 8>},
-    {1, 128, 4, 2, 48, 2, 0, 0, 64, 8, setting_at<1, 128, 4, 2, 48, 2, 0, 0, 64, 8>, blocks_at_once_at<1, 128, 4, 2, 48, 2, 0, 0, 64, 8>},
-    {1, 128, 4, 2, 48, 3, 0, 0, 64, 8, setting_at<1, 128, 4, 2, 48, 3, 0, 0, 64, 8>, blocks_at_once_at<1, 128, 4, 2, 48, 3, 0, 0, 64, 8>},
-    {2, 64, 1, 1, 24, 0, 0, 0, 64, 8, setting_at<2, 64, 1, 1, 24, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 1, 1, 24, 0, 0, 0, 64, 8>},
-    {2, 64, 1, 1, 48, 0, 0, 0, 64, 8, setting_at<2, 64, 1, 1, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 1, 1, 48, 0, 0, 0, 64, 8>},
-    {2, 64, 1, 2, 24, 0, 0, 0, 64, 8, setting_at<2, 64, 1, 2, 24, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 1, 2, 24, 0, 0, 0, 64, 8>},
-    {2, 64, 1, 2, 48, 0, 0, 0, 64, 8, setting_at<2, 64, 1, 2, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 1, 2, 48, 0, 0, 0, 64, 8>},
-    {2, 64, 2, 1, 24, 0, 0, 0, 64, 8, setting_at<2, 64, 2, 1, 24, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 2, 1, 24, 0, 0, 0, 64, 8>},
-    {2, 64, 2, 1, 24, 1, 0, 0, 64, 8, setting_at<2, 64, 2, 1, 24, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 2, 1, 24, 1, 0, 0, 64, 8>},
-    {2, 64, 2, 1, 48, 0, 0, 0, 64, 8, setting_at<2, 64, 2, 1, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 2, 1, 48, 0, 0, 0, 64, 8>},
-    {2, 64, 2, 1, 48, 1, 0, 0, 64, 8, setting_at<2, 64, 2, 1, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 2, 1, 48, 1, 0, 0, 64, 8>},
-    {2, 64, 2, 2, 24, 0, 0, 0, 64, 8, setting_at<2, 64, 2, 2, 24, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 2, 2, 24, 0, 0, 0, 64, 8>},
-    {2, 64, 2, 2, 24, 1, 0, 0, 64, 8, setting_at<2, 64, 2, 2, 24, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 2, 2, 24, 1, 0, 0, 64, 8>},
-    {2, 64, 2, 2, 48, 0, 0, 0, 64, 8, setting_at<2, 64, 2, 2, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 2, 2, 48, 0, 0, 0, 64, 8>},
-    {2, 64, 2, 2, 48, 1, 0, 0, 64, 8, setting_at<2, 64, 2, 2, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 2, 2, 48, 1, 0, 0, 64, 8>},
-    {2, 64, 3, 1, 24, 0, 0, 0, 64, 8, setting_at<2, 64, 3, 1, 24, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 3, 1, 24, 0, 0, 0, 64, 8>},
-    {2, 64, 3, 1, 24, 1, 0, 0, 64, 8, setting_at<2, 64, 3, 1, 24, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 3, 1, 24, 1, 0, 0, 64, 8>},
-    {2, 64, 3, 1, 24, 2, 0, 0, 64, 8, setting_at<2, 64, 3, 1, 24, 2, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 3, 1, 24, 2, 0, 0, 64, 8>},
-    {2, 64, 3, 1, 48, 0, 0, 0, 64, 8, setting_at<2, 64, 3, 1, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 3, 1, 48, 0, 0, 0, 64, 8>},
-    {2, 64, 3, 1, 48, 1, 0, 0, 64, 8, setting_at<2, 64, 3, 1, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 3, 1, 48, 1, 0, 0, 64, 8>},
-    {2, 64, 3, 1, 48, 2, 0, 0, 64, 8, setting_at<2, 64, 3, 1, 48, 2, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 3, 1, 48, 2, 0, 0, 64, 8>},
-    {2, 64, 3, 2, 24, 0, 0, 0, 64, 8, setting_at<2, 64, 3, 2, 24, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 3, 2, 24, 0, 0, 0, 64, 8>},
-    {2, 64, 3, 2, 24, 1, 0, 0, 64, 8, setting_at<2, 64, 3, 2, 24, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 3, 2, 24, 1, 0, 0, 64, 8>},
-    {2, 64, 3, 2, 24, 2, 0, 0, 64, 8, setting_at<2, 64, 3, 2, 24, 2, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 3, 2, 24, 2, 0, 0, 64, 8>},
-    {2, 64, 3, 2, 48, 0, 0, 0, 64, 8, setting_at<2, 64, 3, 2, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 3, 2, 48, 0, 0, 0, 64, 8>},
-    {2, 64, 3, 2, 48, 1, 0, 0, 64, 8, setting_at<2, 64, 3, 2, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 3, 2, 48, 1, 0, 0, 64, 8>},
-    {2, 64, 3, 2, 48, 2, 0, 0, 64, 8, setting_at<2, 64, 3, 2, 48, 2, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 3, 2, 48, 2, 0, 0, 64, 8>},
-    {2, 64, 4, 1, 24, 0, 0, 0, 64, 8, setting_at<2, 64, 4, 1, 24, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 4, 1, 24, 0, 0, 0, 64, 8>},
-    {2, 64, 4, 1, 24, 1, 0, 0, 64, 8, setting_at<2, 64, 4, 1, 24, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 4, 1, 24, 1, 0, 0, 64, 8>},
-    {2, 64, 4, 1, 24, 2, 0, 0, 64, 8, setting_at<2, 64, 4, 1, 24, 2, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 4, 1, 24, 2, 0, 0, 64, 8>},
-    {2, 64, 4, 1, 24, 3, 0, 0, 64, 8, setting_at<2, 64, 4, 1, 24, 3, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 4, 1, 24, 3, 0, 0, 64, 8>},
-    {2, 64, 4, 1, 48, 0, 0, 0, 64, 8, setting_at<2, 64, 4, 1, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 4, 1, 48, 0, 0, 0, 64, 8>},
-    {2, 64, 4, 1, 48, 1, 0, 0, 64, 8, setting_at<2, 64, 4, 1, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 4, 1, 48, 1, 0, 0, 64, 8>},
-    {2, 64, 4, 1, 48, 2, 0, 0, 64, 8, setting_at<2, 64, 4, 1, 48, 2, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 4, 1, 48, 2, 0, 0, 64, 8>},
-    {2, 64, 4, 1, 48, 3, 0, 0, 64, 8, setting_at<2, 64, 4, 1, 48, 3, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 4, 1, 48, 3, 0, 0, 64, 8>},
-    {2, 64, 4, 2, 24, 0, 0, 0, 64, 8, setting_at<2, 64, 4, 2, 24, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 4, 2, 24, 0, 0, 0, 64, 8>},
-    {2, 64, 4, 2, 24, 1, 0, 0, 64, 8, setting_at<2, 64, 4, 2, 24, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 4, 2, 24, 1, 0, 0, 64, 8>},
-    {2, 64, 4, 2, 24, 2, 0, 0, 64, 8, setting_at<2, 64, 4, 2, 24, 2, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 4, 2, 24, 2, 0, 0, 64, 8>},
-    {2, 64, 4, 2, 24, 3, 0, 0, 64, 8, setting_at<2, 64, 4, 2, 24, 3, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 4, 2, 24, 3, 0, 0, 64, 8>},
-    {2, 64, 4, 2, 48, 0, 0, 0, 64, 8, setting_at<2, 64, 4, 2, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 4, 2, 48, 0, 0, 0, 64, 8>},
-    {2, 64, 4, 2, 48, 1, 0, 0, 64, 8, setting_at<2, 64, 4, 2, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 4, 2, 48, 1, 0, 0, 64, 8>},
-    {2, 64, 4, 2, 48, 2, 0, 0, 64, 8, setting_at<2, 64, 4, 2, 48, 2, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 4, 2, 48, 2, 0, 0, 64, 8>},
-    {2, 64, 4, 2, 48, 3, 0, 0, 64, 8, setting_at<2, 64, 4, 2, 48, 3, 0, 0, 64, 8>, blocks_at_once_at<2, 64, 4, 2, 48, 3, 0, 0, 64, 8>},
-    {2, 128, 1, 1, 24, 0, 0, 0, 64, 8, setting_at<2, 128, 1, 1, 24, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 1, 1, 24, 0, 0, 0, 64, 8>},
-    {2, 128, 1, 1, 48, 0, 0, 0, 64, 8, setting_at<2, 128, 1, 1, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 1, 1, 48, 0, 0, 0, 64, 8>},
-    {2, 128, 1, 2, 24, 0, 0, 0, 64, 8, setting_at<2, 128, 1, 2, 24, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 1, 2, 24, 0, 0, 0, 64, 8>},
-    {2, 128, 1, 2, 48, 0, 0, 0, 64, 8, setting_at<2, 128, 1, 2, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 1, 2, 48, 0, 0, 0, 64, 8>},
-    {2, 128, 2, 1, 24, 0, 0, 0, 64, 8, setting_at<2, 128, 2, 1, 24, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 2, 1, 24, 0, 0, 0, 64, 8>},
-    {2, 128, 2, 1, 24, 1, 0, 0, 64, 8, setting_at<2, 128, 2, 1, 24, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 2, 1, 24, 1, 0, 0, 64, 8>},
-    {2, 128, 2, 1, 48, 0, 0, 0, 64, 8, setting_at<2, 128, 2, 1, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 2, 1, 48, 0, 0, 0, 64, 8>},
-    {2, 128, 2, 1, 48, 1, 0, 0, 64, 8, setting_at<2, 128, 2, 1, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 2, 1, 48, 1, 0, 0, 64, 8>},
-    {2, 128, 2, 2, 24, 0, 0, 0, 64, 8, setting_at<2, 128, 2, 2, 24, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 2, 2, 24, 0, 0, 0, 64, 8>},
-    {2, 128, 2, 2, 24, 1, 0, 0, 64, 8, setting_at<2, 128, 2, 2, 24, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 2, 2, 24, 1, 0, 0, 64, 8>},
-    {2, 128, 2, 2, 48, 0, 0, 0, 64, 8, setting_at<2, 128, 2, 2, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 2, 2, 48, 0, 0, 0, 64, 8>},
-    {2, 128, 2, 2, 48, 1, 0, 0, 64, 8, setting_at<2, 128, 2, 2, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 2, 2, 48, 1, 0, 0, 64, 8>},
-    {2, 128, 3, 1, 24, 0, 0, 0, 64, 8, setting_at<2, 128, 3, 1, 24, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 3, 1, 24, 0, 0, 0, 64, 8>},
-    {2, 128, 3, 1, 24, 1, 0, 0, 64, 8, setting_at<2, 128, 3, 1, 24, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 3, 1, 24, 1, 0, 0, 64, 8>},
-    {2, 128, 3, 1, 24, 2, 0, 0, 64, 8, setting_at<2, 128, 3, 1, 24, 2, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 3, 1, 24, 2, 0, 0, 64, 8>},
-    {2, 128, 3, 1, 48, 0, 0, 0, 64, 8, setting_at<2, 128, 3, 1, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 3, 1, 48, 0, 0, 0, 64, 8>},
-    {2, 128, 3, 1, 48, 1, 0, 0, 64, 8, setting_at<2, 128, 3, 1, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 3, 1, 48, 1, 0, 0, 64, 8>},
-    {2, 128, 3, 1, 48, 2, 0, 0, 64, 8, setting_at<2, 128, 3, 1, 48, 2, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 3, 1, 48, 2, 0, 0, 64, 8>},
-    {2, 128, 3, 2, 24, 0, 0, 0, 64, 8, setting_at<2, 128, 3, 2, 24, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 3, 2, 24, 0, 0, 0, 64, 8>},
-    {2, 128, 3, 2, 24, 1, 0, 0, 64, 8, setting_at<2, 128, 3, 2, 24, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 3, 2, 24, 1, 0, 0, 64, 8>},
-    {2, 128, 3, 2, 24, 2, 0, 0, 64, 8, setting_at<2, 128, 3, 2, 24, 2, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 3, 2, 24, 2, 0, 0, 64, 8>},
-    {2, 128, 3, 2, 48, 0, 0, 0, 64, 8, setting_at<2, 128, 3, 2, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 3, 2, 48, 0, 0, 0, 64, 8>},
-    {2, 128, 3, 2, 48, 1, 0, 0, 64, 8, setting_at<2, 128, 3, 2, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 3, 2, 48, 1, 0, 0, 64, 8>},
-    {2, 128, 3, 2, 48, 2, 0, 0, 64, 8, setting_at<2, 128, 3, 2, 48, 2, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 3, 2, 48, 2, 0, 0, 64, 8>},
-    {2, 128, 4, 1, 24, 0, 0, 0, 64, 8, setting_at<2, 128, 4, 1, 24, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 4, 1, 24, 0, 0, 0, 64, 8>},
-    {2, 128, 4, 1, 24, 1, 0, 0, 64, 8, setting_at<2, 128, 4, 1, 24, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 4, 1, 24, 1, 0, 0, 64, 8>},
-    {2, 128, 4, 1, 24, 2, 0, 0, 64, 8, setting_at<2, 128, 4, 1, 24, 2, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 4, 1, 24, 2, 0, 0, 64, 8>},
-    {2, 128, 4, 1, 24, 3, 0, 0, 64, 8, setting_at<2, 128, 4, 1, 24, 3, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 4, 1, 24, 3, 0, 0, 64, 8>},
-    {2, 128, 4, 1, 48, 0, 0, 0, 64, 8, setting_at<2, 128, 4, 1, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 4, 1, 48, 0, 0, 0, 64, 8>},
-    {2, 128, 4, 1, 48, 1, 0, 0, 64, 8, setting_at<2, 128, 4, 1, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 4, 1, 48, 1, 0, 0, 64, 8>},
-    {2, 128, 4, 1, 48, 2, 0, 0, 64, 8, setting_at<2, 128, 4, 1, 48, 2, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 4, 1, 48, 2, 0, 0, 64, 8>},
-    {2, 128, 4, 1, 48, 3, 0, 0, 64, 8, setting_at<2, 128, 4, 1, 48, 3, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 4, 1, 48, 3, 0, 0, 64, 8>},
-    {2, 128, 4, 2, 24, 0, 0, 0, 64, 8, setting_at<2, 128, 4, 2, 24, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 4, 2, 24, 0, 0, 0, 64, 8>},
-    {2, 128, 4, 2, 24, 1, 0, 0, 64, 8, setting_at<2, 128, 4, 2, 24, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 4, 2, 24, 1, 0, 0, 64, 8>},
-    {2, 128, 4, 2, 24, 2, 0, 0, 64, 8, setting_at<2, 128, 4, 2, 24, 2, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 4, 2, 24, 2, 0, 0, 64, 8>},
-    {2, 128, 4, 2, 24, 3, 0, 0, 64, 8, setting_at<2, 128, 4, 2, 24, 3, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 4, 2, 24, 3, 0, 0, 64, 8>},
-    {2, 128, 4, 2, 48, 0, 0, 0, 64, 8, setting_at<2, 128, 4, 2, 48, 0, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 4, 2, 48, 0, 0, 0, 64, 8>},
-    {2, 128, 4, 2, 48, 1, 0, 0, 64, 8, setting_at<2, 128, 4, 2, 48, 1, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 4, 2, 48, 1, 0, 0, 64, 8>},
-    {2, 128, 4, 2, 48, 2, 0, 0, 64, 8, setting_at<2, 128, 4, 2, 48, 2, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 4, 2, 48, 2, 0, 0, 64, 8>},
-    {2, 128, 4, 2, 48, 3, 0, 0, 64, 8, setting_at<2, 128, 4, 2, 48, 3, 0, 0, 64, 8>, blocks_at_once_at<2, 128, 4, 2, 48, 3, 0, 0, 64, 8>},
-    {2, 128, 4, 1, 48, 0, 0, 1, 64, 8, setting_at<2, 128, 4, 1, 48, 0, 0, 1, 64, 8>, blocks_at_once_at<2, 128, 4, 1, 48, 0, 0, 1, 64, 8>},
-    {2, 128, 4, 1, 48, 0, 0, 2, 64, 8, setting_at<2, 128, 4, 1, 48, 0, 0, 2, 64, 8>, blocks_at_once_at<2, 128, 4, 1, 48, 0, 0, 2, 64, 8>},
-    {2, 128, 4, 1, 48, 0, 0, 4, 64, 8, setting_at<2, 128, 4, 1, 48, 0, 0, 4, 64, 8>, blocks_at_once_at<2, 128, 4, 1, 48, 0, 0, 4, 64, 8>},
-    {2, 128, 4, 1, 48, 0, 0, 8, 64, 8, setting_at<2, 128, 4, 1, 48, 0, 0, 8, 64, 8>, blocks_at_once_at<2, 128, 4, 1, 48, 0, 0, 8, 64, 8>},
-    {2, 128, 4, 1, 48, 0, 0, 0, 16, 0, setting_at<2, 128, 4, 1, 48, 0, 0, 0, 16, 0>, blocks_at_once_at<2, 128, 4, 1, 48, 0, 0, 0, 16, 0>},
-    {2, 128, 4, 1, 48, 0, 0, 0, 16, 4, setting_at<2, 128, 4, 1, 48, 0, 0, 0, 16, 4>, blocks_at_once_at<2, 128, 4, 1, 48, 0, 0, 0, 16, 4>},
-    {2, 128, 4, 1, 48, 0, 0, 0, 16, 8, setting_at<2, 128, 4, 1, 48, 0, 0, 0, 16, 8>, blocks_at_once_at<2, 128, 4, 1, 48, 0, 0, 0, 16, 8>},
-    {2, 128, 4, 1, 48, 0, 0, 0, 16, 16, setting_at<2, 128, 4, 1, 48, 0, 0, 0, 16, 16>, blocks_at_once_at<2, 128, 4, 1, 48, 0, 0, 0, 16, 16>},
-    {2, 128, 4, 1, 48, 0, 0, 0, 32, 0, setting_at<2, 128, 4, 1, 48, 0, 0, 0, 32, 0>, blocks_at_once_at<2, 128, 4, 1, 48, 0, 0, 0, 32, 0>},
-    {2, 128, 4, 1, 48, 0, 0, 0, 32, 4, setting_at<2, 128, 4, 1, 48, 0, 0, 0, 32, 4>, blocks_at_once_at<2, 128, 4, 1, 48, 0, 0, 0, 32, 4>},
-    {2, 128, 4, 1, 48, 0, 0, 0, 32, 8, setting_at<2, 128, 4, 1, 48, 0, 0, 0, 32, 8>, blocks_at_once_at<2, 128, 4, 1, 48, 0, 0, 0, 32, 8>},
-    {2, 128, 4, 1, 48, 0, 0, 0, 32, 16, setting_at<2, 128, 4, 1, 48, 0, 0, 0, 32, 16>, blocks_at_once_at<2, 128, 4, 1, 48, 0, 0, 0, 32, 16>},
-    {2, 128, 4, 1, 48, 0, 0, 0, 64, 0, setting_at<2, 128, 4, 1, 48, 0, 0, 0, 64, 0>, blocks_at_once_at<2, 128, 4, 1, 48, 0, 0, 0, 64, 0>},
-    {2, 128, 4, 1, 48, 0, 0, 0, 64, 4, setting_at<2, 128, 4, 1, 48, 0, 0, 0, 64, 4>, blocks_at_once_at<2, 128, 4, 1, 48, 0, 0, 0, 64, 4>},
-    {2, 128, 4, 1, 48, 0, 0, 0, 64, 16, setting_at<2, 128, 4, 1, 48, 0, 0, 0, 64, 16>, blocks_at_once_at<2, 128, 4, 1, 48, 0, 0, 0, 64, 16>},
-    {2, 128, 4, 2, 48, 0, 0, 1, 64, 8, setting_at<2, 128, 4, 2, 48, 0, 0, 1, 64, 8>, blocks_at_once_at<2, 128, 4, 2, 48, 0, 0, 1, 64, 8>},
-    {2, 128, 4, 2, 48, 0, 0, 2, 64, 8, setting_at<2, 128, 4, 2, 48, 0, 0, 2, 64, 8>, blocks_at_once_at<2, 128, 4, 2, 48, 0, 0, 2, 64, 8>},
-    {2, 128, 4, 2, 48, 0, 0, 4, 64, 8, setting_at<2, 128, 4, 2, 48, 0, 0, 4, 64, 8>, blocks_at_once_at<2, 128, 4, 2, 48, 0, 0, 4, 64, 8>},
-    {2, 128, 4, 2, 48, 0, 0, 8, 64, 8, setting_at<2, 128, 4, 2, 48, 0, 0, 8, 64, 8>, blocks_at_once_at<2, 128, 4, 2, 48, 0, 0, 8, 64, 8>},
-    {2, 128, 4, 2, 48, 0, 0, 0, 16, 0, setting_at<2, 128, 4, 2, 48, 0, 0, 0, 16, 0>, blocks_at_once_at<2, 128, 4, 2, 48, 0, 0, 0, 16, 0>},
-    {2, 128, 4, 2, 48, 0, 0, 0, 16, 4, setting_at<2, 128, 4, 2, 48, 0, 0, 0, 16, 4>, blocks_at_once_at<2, 128, 4, 2, 48, 0, 0, 0, 16, 4>},
-    {2, 128, 4, 2, 48, 0, 0, 0, 16, 8, setting_at<2, 128, 4, 2, 48, 0, 0, 0, 16, 8>, blocks_at_once_at<2, 128, 4, 2, 48, 0, 0, 0, 16, 8>},
-    {2, 128, 4, 2, 48, 0, 0, 0, 16, 16, setting_at<2, 128, 4, 2, 48, 0, 0, 0, 16, 16>, blocks_at_once_at<2, 128, 4, 2, 48, 0, 0, 0, 16, 16>},
-    {2, 128, 4, 2, 48, 0, 0, 0, 32, 0, setting_at<2, 128, 4, 2, 48, 0, 0, 0, 32, 0>, blocks_at_once_at<2, 128, 4, 2, 48, 0, 0, 0, 32, 0>},
-    {2, 128, 4, 2, 48, 0, 0, 0, 32, 4, setting_at<2, 128, 4, 2, 48, 0, 0, 0, 32, 4>, blocks_at_once_at<2, 128, 4, 2, 48, 0, 0, 0, 32, 4>},
-    {2, 128, 4, 2, 48, 0, 0, 0, 32, 8, setting_at<2, 128, 4, 2, 48, 0, 0, 0, 32, 8>, blocks_at_once_at<2, 128, 4, 2, 48, 0, 0, 0, 32, 8>},
-    {2, 128, 4, 2, 48, 0, 0, 0, 32, 16, setting_at<2, 128, 4, 2, 48, 0, 0, 0, 32, 16>, blocks_at_once_at<2, 128, 4, 2, 48, 0, 0, 0, 32, 16>},
-    {2, 128, 4, 2, 48, 0, 0, 0, 64, 0, setting_at<2, 128, 4, 2, 48, 0, 0, 0, 64, 0>, blocks_at_once_at<2, 128, 4, 2, 48, 0, 0, 0, 64, 0>},
-    {2, 128, 4, 2, 48, 0, 0, 0, 64, 4, setting_at<2, 128, 4, 2, 48, 0, 0, 0, 64, 4>, blocks_at_once_at<2, 128, 4, 2, 48, 0, 0, 0, 64, 4>},
-    {2, 128, 4, 2, 48, 0, 0, 0, 64, 16, setting_at<2, 128, 4, 2, 48, 0, 0, 0, 64, 16>, blocks_at_once_at<2, 128, 4, 2, 48, 0, 0, 0, 64, 16>},
-    {2, 128, 3, 1, 48, 0, 0, 1, 64, 8, setting_at<2, 128, 3, 1, 48, 0, 0, 1, 64, 8>, blocks_at_once_at<2, 128, 3, 1, 48, 0, 0, 1, 64, 8>},
-    {2, 128, 3, 1, 48, 0, 0, 2, 64, 8, setting_at<2, 128, 3, 1, 48, 0, 0, 2, 64, 8>, blocks_at_once_at<2, 128, 3, 1, 48, 0, 0, 2, 64, 8>},
-    {2, 128, 3, 1, 48, 0, 0, 4, 64, 8, setting_at<2, 128, 3, 1, 48, 0, 0, 4, 64, 8>, blocks_at_once_at<2, 128, 3, 1, 48, 0, 0, 4, 64, 8>},
-    {2, 128, 3, 1, 48, 0, 0, 8, 64, 8, setting_at<2, 128, 3, 1, 48, 0, 0, 8, 64, 8>, blocks_at_once_at<2, 128, 3, 1, 48, 0, 0, 8, 64, 8>},
-    {2, 128, 3, 1, 48, 0, 0, 0, 16, 0, setting_at<2, 128, 3, 1, 48, 0, 0, 0, 16, 0>, blocks_at_once_at<2, 128, 3, 1, 48, 0, 0, 0, 16, 0>},
-    {2, 128, 3, 1, 48, 0, 0, 0, 16, 4, setting_at<2, 128, 3, 1, 48, 0, 0, 0, 16, 4>, blocks_at_once_at<2, 128, 3, 1, 48, 0, 0, 0, 16, 4>},
-    {2, 128, 3, 1, 48, 0, 0, 0, 16, 8, setting_at<2, 128, 3, 1, 48, 0, 0, 0, 16, 8>, blocks_at_once_at<2, 128, 3, 1, 48, 0, 0, 0, 16, 8>},
-    {2, 128, 3, 1, 48, 0, 0, 0, 16, 16, setting_at<2, 128, 3, 1, 48, 0, 0, 0, 16, 16>, blocks_at_once_at<2, 128, 3, 1, 48, 0, 0, 0, 16, 16>},
-    {2, 128, 3, 1, 48, 0, 0, 0, 32, 0, setting_at<2, 128, 3, 1, 48, 0, 0, 0, 32, 0>, blocks_at_once_at<2, 128, 3, 1, 48, 0, 0, 0, 32, 0>},
-    {2, 128, 3, 1, 48, 0, 0, 0, 32, 4, setting_at<2, 128, 3, 1, 48, 0, 0, 0, 32, 4>, blocks_at_once_at<2, 128, 3, 1, 48, 0, 0, 0, 32, 4>},
-    {2, 128, 3, 1, 48, 0, 0, 0, 32, 8, setting_at<2, 128, 3, 1, 48, 0, 0, 0, 32, 8>, blocks_at_once_at<2, 128, 3, 1, 48, 0, 0, 0, 32, 8>},
-    {2, 128, 3, 1, 48, 0, 0, 0, 32, 16, setting_at<2, 128, 3, 1, 48, 0, 0, 0, 32, 16>, blocks_at_once_at<2, 128, 3, 1, 48, 0, 0, 0, 32, 16>},
-    {2, 128, 3, 1, 48, 0, 0, 0, 64, 0, setting_at<2, 128, 3, 1, 48, 0, 0, 0, 64, 0>, blocks_at_once_at<2, 128, 3, 1, 48, 0, 0, 0, 64, 0>},
-    {2, 128, 3, 1, 48, 0, 0, 0, 64, 4, setting_at<2, 128, 3, 1, 48, 0, 0, 0, 64, 4>, blocks_at_once_at<2, 128, 3, 1, 48, 0, 0, 0, 64, 4>},
-    {2, 128, 3, 1, 48, 0, 0, 0, 64, 16, setting_at<2, 128, 3, 1, 48, 0, 0, 0, 64, 16>, blocks_at_once_at<2, 128, 3, 1, 48, 0, 0, 0, 64, 16>},
-    {2, 128, 3, 2, 48, 0, 0, 1, 64, 8, setting_at<2, 128, 3, 2, 48, 0, 0, 1, 64, 8>, blocks_at_once_at<2, 128, 3, 2, 48, 0, 0, 1, 64, 8>},
-    {2, 128, 3, 2, 48, 0, 0, 2, 64, 8, setting_at<2, 128, 3, 2, 48, 0, 0, 2, 64, 8>, blocks_at_once_at<2, 128, 3, 2, 48, 0, 0, 2, 64, 8>},
-    {2, 128, 3, 2, 48, 0, 0, 4, 64, 8, setting_at<2, 128, 3, 2, 48, 0, 0, 4, 64, 8>, blocks_at_once_at<2, 128, 3, 2, 48, 0, 0, 4, 64, 8>},
-    {2, 128, 3, 2, 48, 0, 0, 8, 64, 8, setting_at<2, 128, 3, 2, 48, 0, 0, 8, 64, 8>, blocks_at_once_at<2, 128, 3, 2, 48, 0, 0, 8, 64, 8>},
-    {2, 128, 3, 2, 48, 0, 0, 0, 16, 0, setting_at<2, 128, 3, 2, 48, 0, 0, 0, 16, 0>, blocks_at_once_at<2, 128, 3, 2, 48, 0, 0, 0, 16, 0>},
-    {2, 128, 3, 2, 48, 0, 0, 0, 16, 4, setting_at<2, 128, 3, 2, 48, 0, 0, 0, 16, 4>, blocks_at_once_at<2, 128, 3, 2, 48, 0, 0, 0, 16, 4>},
-    {2, 128, 3, 2, 48, 0, 0, 0, 16, 8, setting_at<2, 128, 3, 2, 48, 0, 0, 0, 16, 8>, blocks_at_once_at<2, 128, 3, 2, 48, 0, 0, 0, 16, 8>},
-    {2, 128, 3, 2, 48, 0, 0, 0, 16, 16, setting_at<2, 128, 3, 2, 48, 0, 0, 0, 16, 16>, blocks_at_once_at<2, 128, 3, 2, 48, 0, 0, 0, 16, 16>},
-    {2, 128, 3, 2, 48, 0, 0, 0, 32, 0, setting_at<2, 128, 3, 2, 48, 0, 0, 0, 32, 0>, blocks_at_once_at<2, 128, 3, 2, 48, 0, 0, 0, 32, 0>},
-    {2, 128, 3, 2, 48, 0, 0, 0, 32, 4, setting_at<2, 128, 3, 2, 48, 0, 0, 0, 32, 4>, blocks_at_once_at<2, 128, 3, 2, 48, 0, 0, 0, 32, 4>},
-    {2, 128, 3, 2, 48, 0, 0, 0, 32, 8, setting_at<2, 128, 3, 2, 48, 0, 0, 0, 32, 8>, blocks_at_once_at<2, 128, 3, 2, 48, 0, 0, 0, 32, 8>},
-    {2, 128, 3, 2, 48, 0, 0, 0, 32, 16, setting_at<2, 128, 3, 2, 48, 0, 0, 0, 32, 16>, blocks_at_once_at<2, 128, 3, 2, 48, 0, 0, 0, 32, 16>},
-    {2, 128, 3, 2, 48, 0, 0, 0, 64, 0, setting_at<2, 128, 3, 2, 48, 0, 0, 0, 64, 0>, blocks_at_once_at<2, 128, 3, 2, 48, 0, 0, 0, 64, 0>},
-    {2, 128, 3, 2, 48, 0, 0, 0, 64, 4, setting_at<2, 128, 3, 2, 48, 0, 0, 0, 64, 4>, blocks_at_once_at<2, 128, 3, 2, 48, 0, 0, 0, 64, 4>},
-    {2, 128, 3, 2, 48, 0, 0, 0, 64, 16, setting_at<2, 128, 3, 2, 48, 0, 0, 0, 64, 16>, blocks_at_once_at<2, 128, 3, 2, 48, 0, 0, 0, 64, 16>},
-    {1, 128, 4, 1, 48, 0, 0, 1, 64, 8, setting_at<1, 128, 4, 1, 48, 0, 0, 1, 64, 8>, blocks_at_once_at<1, 128, 4, 1, 48, 0, 0, 1, 64, 8>},
-    {1, 128, 4, 1, 48, 0, 0, 2, 64, 8, setting_at<1, 128, 4, 1, 48, 0, 0, 2, 64, 8>, blocks_at_once_at<1, 128, 4, 1, 48, 0, 0, 2, 64, 8>},
-    {1, 128, 4, 1, 48, 0, 0, 4, 64, 8, setting_at<1, 128, 4, 1, 48, 0, 0, 4, 64, 8>, blocks_at_once_at<1, 128, 4, 1, 48, 0, 0, 4, 64, 8>},
-    {1, 128, 4, 1, 48, 0, 0, 8, 64, 8, setting_at<1, 128, 4, 1, 48, 0, 0, 8, 64, 8>, blocks_at_once_at<1, 128, 4, 1, 48, 0, 0, 8, 64, 8>},
-    {1, 128, 4, 1, 48, 0, 0, 0, 16, 0, setting_at<1, 128, 4, 1, 48, 0, 0, 0, 16, 0>, blocks_at_once_at<1, 128, 4, 1, 48, 0, 0, 0, 16, 0>},
-    {1, 128, 4, 1, 48, 0, 0, 0, 16, 4, setting_at<1, 128, 4, 1, 48, 0, 0, 0, 16, 4>, blocks_at_once_at<1, 128, 4, 1, 48, 0, 0, 0, 16, 4>},
-    {1, 128, 4, 1, 48, 0, 0, 0, 16, 8, setting_at<1, 128, 4, 1, 48, 0, 0, 0, 16, 8>, blocks_at_once_at<1, 128, 4, 1, 48, 0, 0, 0, 16, 8>},
-    {1, 128, 4, 1, 48, 0, 0, 0, 16, 16, setting_at<1, 128, 4, 1, 48, 0, 0, 0, 16, 16>, blocks_at_once_at<1, 128, 4, 1, 48, 0, 0, 0, 16, 16>},
-    {1, 128, 4, 1, 48, 0, 0, 0, 32, 0, setting_at<1, 128, 4, 1, 48, 0, 0, 0, 32, 0>, blocks_at_once_at<1, 128, 4, 1, 48, 0, 0, 0, 32, 0>},
-    {1, 128, 4, 1, 48, 0, 0, 0, 32, 4, setting_at<1, 128, 4, 1, 48, 0, 0, 0, 32, 4>, blocks_at_once_at<1, 128, 4, 1, 48, 0, 0, 0, 32, 4>},
-    {1, 128, 4, 1, 48, 0, 0, 0, 32, 8, setting_at<1, 128, 4, 1, 48, 0, 0, 0, 32, 8>, blocks_at_once_at<1, 128, 4, 1, 48, 0, 0, 0, 32, 8>},
-    {1, 128, 4, 1, 48, 0, 0, 0, 32, 16, setting_at<1, 128, 4, 1, 48, 0, 0, 0, 32, 16>, blocks_at_once_at<1, 128, 4, 1, 48, 0, 0, 0, 32, 16>},
-    {1, 128, 4, 1, 48, 0, 0, 0, 64, 0, setting_at<1, 128, 4, 1, 48, 0, 0, 0, 64, 0>, blocks_at_once_at<1, 128, 4, 1, 48, 0, 0, 0, 64, 0>},
-    {1, 128, 4, 1, 48, 0, 0, 0, 64, 4, setting_at<1, 128, 4, 1, 48, 0, 0, 0, 64, 4>, blocks_at_once_at<1, 128, 4, 1, 48, 0, 0, 0, 64, 4>},
-    {1, 128, 4, 1, 48, 0, 0, 0, 64, 16, setting_at<1, 128, 4, 1, 48, 0, 0, 0, 64, 16>, blocks_at_once_at<1, 128, 4, 1, 48, 0, 0, 0, 64, 16>},
-    {1, 128, 4, 2, 48, 0, 0, 1, 64, 8, setting_at<1, 128, 4, 2, 48, 0, 0, 1, 64, 8>, blocks_at_once_at<1, 128, 4, 2, 48, 0, 0, 1, 64, 8>},
-    {1, 128, 4, 2, 48, 0, 0, 2, 64, 8, setting_at<1, 128, 4, 2, 48, 0, 0, 2, 64, 8>, blocks_at_once_at<1, 128, 4, 2, 48, 0, 0, 2, 64, 8>},
-    {1, 128, 4, 2, 48, 0, 0, 4, 64, 8, setting_at<1, 128, 4, 2, 48, 0, 0, 4, 64, 8>, blocks_at_once_at<1, 128, 4, 2, 48, 0, 0, 4, 64, 8>},
-    {1, 128, 4, 2, 48, 0, 0, 8, 64, 8, setting_at<1, 128, 4, 2, 48, 0, 0, 8, 64, 8>, blocks_at_once_at<1, 128, 4, 2, 48, 0, 0, 8, 64, 8>},
-    {1, 128, 4, 2, 48, 0, 0, 0, 16, 0, setting_at<1, 128, 4, 2, 48, 0, 0, 0, 16, 0>, blocks_at_once_at<1, 128, 4, 2, 48, 0, 0, 0, 16, 0>},
-    {1, 128, 4, 2, 48, 0, 0, 0, 16, 4, setting_at<1, 128, 4, 2, 48, 0, 0, 0, 16, 4>, blocks_at_once_at<1, 128, 4, 2, 48, 0, 0, 0, 16, 4>},
-    {1, 128, 4, 2, 48, 0, 0, 0, 16, 8, setting_at<1, 128, 4, 2, 48, 0, 0, 0, 16, 8>, blocks_at_once_at<1, 128, 4, 2, 48, 0, 0, 0, 16, 8>},
-    {1, 128, 4, 2, 48, 0, 0, 0, 16, 16, setting_at<1, 128, 4, 2, 48, 0, 0, 0, 16, 16>, blocks_at_once_at<1, 128, 4, 2, 48, 0, 0, 0, 16, 16>},
-    {1, 128, 4, 2, 48, 0, 0, 0, 32, 0, setting_at<1, 128, 4, 2, 48, 0, 0, 0, 32, 0>, blocks_at_once_at<1, 128, 4, 2, 48, 0, 0, 0, 32, 0>},
-    {1, 128, 4, 2, 48, 0, 0, 0, 32, 4, setting_at<1, 128, 4, 2, 48, 0, 0, 0, 32, 4>, blocks_at_once_at<1, 128, 4, 2, 48, 0, 0, 0, 32, 4>},
-    {1, 128, 4, 2, 48, 0, 0, 0, 32, 8, setting_at<1, 128, 4, 2, 48, 0, 0, 0, 32, 8>, blocks_at_once_at<1, 128, 4, 2, 48, 0, 0, 0, 32, 8>},
-    {1, 128, 4, 2, 48, 0, 0, 0, 32, 16, setting_at<1, 128, 4, 2, 48, 0, 0, 0, 32, 16>, blocks_at_once_at<1, 128, 4, 2, 48, 0, 0, 0, 32, 16>},
-    {1, 128, 4, 2, 48, 0, 0, 0, 64, 0, setting_at<1, 128, 4, 2, 48, 0, 0, 0, 64, 0>, blocks_at_once_at<1, 128, 4, 2, 48, 0, 0, 0, 64, 0>},
-    {1, 128, 4, 2, 48, 0, 0, 0, 64, 4, setting_at<1, 128, 4, 2, 48, 0, 0, 0, 64, 4>, blocks_at_once_at<1, 128, 4, 2, 48, 0, 0, 0, 64, 4>},
-    {1, 128, 4, 2, 48, 0, 0, 0, 64, 16, setting_at<1, 128, 4, 2, 48, 0, 0, 0, 64, 16>, blocks_at_once_at<1, 128, 4, 2, 48, 0, 0, 0, 64, 16>},
-};
-static const int COMPILED_COUNT = (int)(sizeof(COMPILED_LIST) / sizeof(COMPILED_LIST[0]));
+/// Every compiled setting: cuda/tuners/mlp_up_weight_grad/grid_mlp_up_weight_grad.cuh's tuner_compiled_grid at this kernel file's #defines (the
+/// trainer's space_mlp_up_weight_grad.cuh lists the same), the kernel compiled at each one here.
+static constexpr TunerCompiledGrid COMPILED_GRID = tuner_compiled_grid(false, true, MLP_UP_WEIGHT_GRAD_8BIT_PRODUCER_REGISTERS,
+                                                                       MLP_UP_WEIGHT_GRAD_8BIT_PROMOTION_STEPS, MLP_UP_WEIGHT_GRAD_8BIT_STAGED_ROWS, MLP_UP_WEIGHT_GRAD_8BIT_STAGED_ROW_PADDING);
+static_assert(COMPILED_GRID.count <= TUNER_MAX_COMPILED, "the grid has more settings than TUNER_MAX_COMPILED: raise it");
+
+/// Gives the compiled setting at an index of the grid: its fields, its run and its blocks at once.
+template <size_t INDEX>
+static Compiled compiled_at(void)
+{
+    constexpr int row_groups_val = COMPILED_GRID.settings[INDEX][0], tile_columns_val = COMPILED_GRID.settings[INDEX][1];
+    constexpr int stages_val = COMPILED_GRID.settings[INDEX][2], cluster_val = COMPILED_GRID.settings[INDEX][3];
+    constexpr int registers_val = COMPILED_GRID.settings[INDEX][4], in_flight_val = COMPILED_GRID.settings[INDEX][5];
+    constexpr int pingpong_val = COMPILED_GRID.settings[INDEX][6], promotion_val = COMPILED_GRID.settings[INDEX][7];
+    constexpr int staged_rows_val = COMPILED_GRID.settings[INDEX][8], staged_padding_val = COMPILED_GRID.settings[INDEX][9];
+    return {row_groups_val, tile_columns_val, stages_val, cluster_val, registers_val, in_flight_val, pingpong_val, promotion_val,
+            staged_rows_val, staged_padding_val,
+            setting_at<row_groups_val, tile_columns_val, stages_val, cluster_val, registers_val, in_flight_val, pingpong_val, promotion_val,
+                       staged_rows_val, staged_padding_val>,
+            blocks_at_once_at<row_groups_val, tile_columns_val, stages_val, cluster_val, registers_val, in_flight_val, pingpong_val,
+                              promotion_val, staged_rows_val, staged_padding_val>};
+}
+
+/// Gives every compiled setting of the grid, in its order.
+template <size_t... INDICES>
+static std::array<Compiled, sizeof...(INDICES)> compiled_list_of(std::index_sequence<INDICES...>)
+{
+    return {{compiled_at<INDICES>()...}};
+}
+static const std::array<Compiled, COMPILED_GRID.count> COMPILED_LIST = compiled_list_of(std::make_index_sequence<COMPILED_GRID.count>{});
+static const int COMPILED_COUNT = COMPILED_GRID.count;
 
 /// A launch of a compiled setting: as cuda/tuners/mlp_up_weight_grad/space_mlp_up_weight_grad.cuh's tuner_all_settings.
 struct Launch
@@ -470,12 +289,14 @@ static float launch_milliseconds(const Product &product_val, const Launch &launc
 
 int main(int argc, char **argv)
 {
-    // ./collect_mlp_up_weight_grad_8bit <tokens> <width> <csv> <shortlist>: times the shortlist's settings (its tuner's search writes it),
-    // a line a setting appended to the csv (its header first when the file is new). With --occupancy in the shortlist's
+    // ./collect_mlp_up_weight_grad_8bit <tokens> <width> <csv> <shortlist> [--reference]: times the shortlist's settings (its tuner's search
+    // writes it), a line a setting appended to the csv (its header first when the file is new). With --reference: the
+    // shortlist's first setting is the reference, timed before and after each other one; each line its ratio to it. With --occupancy in the shortlist's
     // place: writes each compiled setting's blocks at once on this GPU to the csv, nothing timed (the search's inputs)
-    if (argc != 5)
+    bool reference_val = argc == 6 && std::string(argv[5]) == "--reference";
+    if (argc != 5 && !reference_val)
     {
-        fprintf(stderr, "usage: %s <tokens> <width> <csv> <shortlist | --occupancy>\n", argv[0]);
+        fprintf(stderr, "usage: %s <tokens> <width> <csv> <shortlist [--reference] | --occupancy>\n", argv[0]);
         return EXIT_FAILURE;
     }
     if (argc == 5 && std::string(argv[4]) == "--occupancy")
@@ -514,6 +335,11 @@ int main(int argc, char **argv)
         fprintf(stderr, "error: the shortlist names none of this product's settings\n");
         return EXIT_FAILURE;
     }
+    if (reference_val && launches_list.size() < 2)
+    {
+        fprintf(stderr, "error: --reference needs the reference and at least one setting to time against it\n");
+        return EXIT_FAILURE;
+    }
     warm_up_gpu([&] { launch_milliseconds(product_val, launches_list[0]); });
 
     // 3. each launch, a line each
@@ -527,12 +353,22 @@ int main(int argc, char **argv)
         fprintf(csv_file_ptr, "gpu,sms,peak_bf16_tflops,peak_gigabytes_per_second,l2_megabytes,product,tokens,width,rows,columns,"
                               "sum_length,row_groups,tile_columns,stages,cluster,producer_registers,in_flight,pingpong,promotion_steps,"
                               "staged_rows,staged_row_padding,block_rows,blocks,splits,sum_threads,threads,blocks_at_once,"
-                              "launched_blocks,milliseconds\n");
-    for (size_t launch_index_val = 0; launch_index_val < launches_list.size(); launch_index_val++)
+                              "launched_blocks,milliseconds,reference_milliseconds,ratio\n");
+    // with a reference: it before and after each setting; the setting's ratio to the mean of the two around it
+    float reference_before_val = reference_val ? launch_milliseconds(product_val, launches_list[0]) : 0.0f;
+    for (size_t launch_index_val = reference_val ? 1 : 0; launch_index_val < launches_list.size(); launch_index_val++)
     {
         const Launch &launch_val = launches_list[launch_index_val];
         const Compiled &compiled_val = COMPILED_LIST[launch_val.compiled_index_val];
         float milliseconds_val = launch_milliseconds(product_val, launch_val);
+        float reference_milliseconds_val = 0.0f, ratio_val = 0.0f;
+        if (reference_val)
+        {
+            float reference_after_val = launch_milliseconds(product_val, launches_list[0]);
+            reference_milliseconds_val = 0.5f * (reference_before_val + reference_after_val);
+            ratio_val = milliseconds_val / reference_milliseconds_val;
+            reference_before_val = reference_after_val;
+        }
         int threads_val = (1 + compiled_val.row_groups_val) * HARDWARE_WARPGROUP_THREADS;   // the producer's warpgroup and the consumers'
         int at_once_val = compiled_val.blocks_at_once_ptr();
         int fields_list[LEARN_SETTING_FIELDS];
@@ -542,8 +378,8 @@ int main(int argc, char **argv)
                 (int)SUM_LENGTH);
         for (int field_val : fields_list)
             fprintf(csv_file_ptr, ",%d", field_val);
-        fprintf(csv_file_ptr, ",%d,%d,%d,%.5f\n", threads_val, at_once_val, blocks_launched(compiled_val, launch_val, at_once_val),
-                milliseconds_val);
+        fprintf(csv_file_ptr, ",%d,%d,%d,%.5f,%.5f,%.5f\n", threads_val, at_once_val, blocks_launched(compiled_val, launch_val, at_once_val),
+                milliseconds_val, reference_milliseconds_val, ratio_val);
         if ((launch_index_val + 1) % 500 == 0)
             fprintf(stderr, "    %zu of %zu\n", launch_index_val + 1, launches_list.size());
     }

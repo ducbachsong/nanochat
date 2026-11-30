@@ -6,6 +6,7 @@
 //
 //     nvcc -O3 -std=c++17 -gencode arch=compute_90a,code=sm_90a cuda/tuners/mlp_up_weight_grad/train_mlp_up_weight_grad.cu -o bin/train_mlp_up_weight_grad
 //     ./bin/train_mlp_up_weight_grad search --tokens 16384 --width 1536      # cuda/tuners/mlp_up_weight_grad/search_16384_1536.csv, model.bin
+//     ./bin/train_mlp_up_weight_grad search --tokens 16384 --width 1536 --unlimited    # until every setting is timed
 //     ./bin/train_mlp_up_weight_grad dictionary                             # cuda/tuners/mlp_up_weight_grad/dictionary.json written again
 
 #include <algorithm>
@@ -46,7 +47,8 @@ struct TimedRun {
     int blocks_at_once;                 // the compiled setting's blocks the GPU runs at once (its occupancy)
     int launched_blocks;                // the blocks the launch runs
     double milliseconds, roofline_milliseconds;
-    double label;                       // log(roofline / milliseconds): 0 at the hardware's limit
+    double ratio = 0.0;                 // its time over the reference's timed around it (the default's); 0: no reference
+    double label;                       // -log(ratio) with a reference (0 at the default, more is faster); else log(roofline / milliseconds)
     int group;                          // one product at one size on one GPU
 };
 
@@ -163,6 +165,9 @@ static std::vector<TimedRun> read_runs(const std::vector<std::string>& paths_lis
             run_val.roofline_milliseconds = tuner_roofline_milliseconds(run_val.product_index, run_val.rows, run_val.columns,
                                                                         run_val.sum_length, run_val.peak_bf16_tflops, run_val.peak_gigabytes);
             run_val.label = std::log(run_val.roofline_milliseconds / run_val.milliseconds);
+            auto ratio_column_val = column_map.find("ratio");              // a reference's run: the label is the speed against it
+            if (ratio_column_val != column_map.end()) run_val.ratio = atof(cells_list[ratio_column_val->second].c_str());
+            if (run_val.ratio > 0.0) run_val.label = -std::log(run_val.ratio);
             std::string group_key_val = run_val.gpu + "|" + TUNER_PRODUCTS[run_val.product_index].name + "|" +
                                         std::to_string(run_val.tokens) + "|" + std::to_string(run_val.width);
             auto inserted_val = groups_map.emplace(group_key_val, (int)groups_map.size());
@@ -476,27 +481,17 @@ struct Options {
     bool flag(const char* name) const { return values_map.count(name) > 0; }
 };
 
-/// Prints the fastest timed setting of the kernel at the shape as its kernel file's #defines: the search's end.
+/// Prints a setting of the kernel as its kernel file's #defines: the search's end.
 ///
 ///   product_index   the kernel, in TUNER_PRODUCTS
-///   options         --data, --tokens, --width
-static void pick_command(int product_index, const Options& options) {
-    std::vector<TimedRun> runs = read_runs({options.text("data")});
+///   best_val        a timed line of the setting (its blocks at once on this GPU)
+static void print_defines(int product_index, const TimedRun& best_val) {
     int product_index_val = product_index;
-    int tokens_val = atoi(options.text("tokens").c_str()), width_val = atoi(options.text("width").c_str());
-    const TimedRun* best_ptr = nullptr;
-    int timed_val = 0;
-    for (const TimedRun& run_val : runs) {
-        if (run_val.product_index != product_index_val || run_val.tokens != tokens_val || run_val.width != width_val) continue;
-        timed_val++;
-        if (best_ptr == nullptr || run_val.milliseconds < best_ptr->milliseconds) best_ptr = &run_val;
-    }
-    if (best_ptr == nullptr) stop("no line of that product and size");
+    const TimedRun* best_ptr = &best_val;
     std::string prefix_val = std::string(TUNER_PRODUCTS[product_index_val].name) + "_8BIT_";
     std::transform(prefix_val.begin(), prefix_val.end(), prefix_val.begin(), ::toupper);
     const TunerSetting& s = best_ptr->setting;
-    printf("%s: %d settings timed, the fastest %.4f ms; for %s%s_8bit.cuh:\n", TUNER_PRODUCTS[product_index_val].name, timed_val,
-           best_ptr->milliseconds, TUNER_KERNELS_FOLDER, TUNER_PRODUCTS[product_index_val].name);
+    printf("for %s%s_8bit.cuh:\n", TUNER_KERNELS_FOLDER, TUNER_PRODUCTS[product_index_val].name);
     const char* p = prefix_val.c_str();
     printf("#define %sROW_GROUPS %d\n#define %sCOLUMNS %d\n#define %sSTAGES %d\n", p, s[ROW_GROUPS_FIELD], p, s[TILE_COLUMNS_FIELD], p, s[STAGES_FIELD]);
     printf("#define %sBLOCK_ROWS_PER_GROUP %d\n#define %sCLUSTER %d\n", p, s[BLOCK_ROWS_FIELD], p, s[CLUSTER_FIELD]);
@@ -565,16 +560,21 @@ static std::vector<TimedRun> candidate_runs(int product_index, int tokens_val, i
     return runs;
 }
 
-/// search: the best setting for one shape, the model and the GPU in turns. Round 0 times the kernel file's setting and
-/// random ones; each round after trains the model on everything timed at this shape, scores every setting not yet
+/// search: the best setting for one shape, the model and the GPU in turns. First the kernel file's setting is timed
+/// --default-runs times; every setting after is timed between two timings of the default in the same collector run and
+/// ranked by its ratio to them (the GPU's clock and state cancel); round 0 times it and random ones; each round after trains the model on everything timed at this shape, scores every setting not yet
 /// timed, and times the best predicted (and a few random, to explore) with the kernel's collector; until --patience
-/// rounds find nothing faster or --rounds are done. Prints the fastest timed as the kernel file's #defines.
+/// rounds find nothing faster, --rounds are done, or every setting is timed. Then the best few are timed again against the
+/// default; prints the winner (or the default, when none is --margin faster) as the kernel file's #defines.
 ///
 ///   product_index   the kernel
 ///   folder_val      its folder: its dictionary.json; the search's files and model.bin written there
 ///   fields_val      its dictionary's fields
 ///   options         --tokens, --width (the shape), --collector (./bin/collect_<product>_8bit), --rounds (20), --per-round (16),
-///                   --explore (4 of them random), --patience (3), --round-steps (300), --seed, the optimizers' as train's
+///                   --explore (4 of them random), --patience (3), --round-steps (300), --seed, the optimizers' as train's;
+///                   --rounds 0 or --patience 0: no limit; --unlimited: both, until every setting is timed;
+///                   --default-runs (3): the kernel file's setting's collector runs before round 0; --verify (5), --verify-runs (5),
+///                   --margin (0.01): the best by ratio timed again against the default, one wins only that much faster
 static void search_command(int product_index, const std::string& folder_val, int fields_val, const Options& options) {
     // 1. the shape, the files, the collector
     std::string name_val = TUNER_PRODUCTS[product_index].name;
@@ -587,25 +587,29 @@ static void search_command(int product_index, const std::string& folder_val, int
     int rounds_val = (int)options.number("rounds", 20), per_round_val = (int)options.number("per-round", 16);
     int explore_val = (int)options.number("explore", 4), patience_val = (int)options.number("patience", 3);
     int round_steps_val = (int)options.number("round-steps", 300), seed_val = (int)options.number("seed", 0);
+    if (options.flag("unlimited")) rounds_val = 0, patience_val = 0;      // 0: no limit; the search stops when every setting is timed
     auto run_collector = [&](const std::string& csv_val, const std::string& last_val) {
         std::string command_val = collector_val + " " + std::to_string(tokens_val) + " " + std::to_string(width_val) + " " + csv_val + " " + last_val;
         printf("    $ %s\n", command_val.c_str());
         fflush(stdout);
         if (system(command_val.c_str()) != 0) stop(("the collector failed: " + command_val).c_str());
     };
-    auto time_settings = [&](const std::vector<TunerSetting>& settings_to_time) {
+    // a shortlist timed into csv_val; with against_default: the kernel file's setting first, the reference each is timed against
+    auto time_settings = [&](const std::vector<TunerSetting>& settings_to_time, const std::string& csv_val, bool against_default) {
         FILE* next_file_ptr = fopen(next_path_val.c_str(), "w");
         if (next_file_ptr == nullptr) stop(("cannot write " + next_path_val).c_str());
-        for (const TunerSetting& setting_val : settings_to_time) {
+        std::vector<TunerSetting> lines_to_write = settings_to_time;
+        if (against_default) lines_to_write.insert(lines_to_write.begin(), tuner_file_setting(product_index));
+        for (const TunerSetting& setting_val : lines_to_write) {
             for (int field_val = 0; field_val < TUNER_SETTING_FIELDS; field_val++) fprintf(next_file_ptr, field_val ? " %d" : "%d", setting_val[field_val]);
             fprintf(next_file_ptr, "\n");
         }
         fclose(next_file_ptr);
-        run_collector(data_path_val, next_path_val);
+        run_collector(csv_val, next_path_val + (against_default ? " --reference" : ""));
     };
-    auto measured_lines = [&] {                                    // this kernel's lines at this shape, timed so far
+    auto measured_lines = [&](const std::string& csv_val) {      // this kernel's lines at this shape in a CSV
         std::vector<TimedRun> measured_list;
-        for (const TimedRun& run_val : read_runs({data_path_val}))
+        for (const TimedRun& run_val : read_runs({csv_val}))
             if (run_val.product_index == product_index && run_val.tokens == tokens_val && run_val.width == width_val) measured_list.push_back(run_val);
         return measured_list;
     };
@@ -615,7 +619,23 @@ static void search_command(int product_index, const std::string& folder_val, int
     std::vector<TunerSetting> settings_list = tuner_all_settings(product_index);
     std::mt19937 generator_val(seed_val);
 
-    // 2. round 0: the kernel file's setting, and random ones
+    // 2. the start point: the kernel file's setting, timed default-runs times (a collector run each); their median
+    int default_runs_val = std::max(1, (int)options.number("default-runs", 3));
+    std::string default_path_val = folder_val + "search_" + shape_val + "_default.csv";
+    std::remove(default_path_val.c_str());
+    for (int run_index_val = 0; run_index_val < default_runs_val; run_index_val++) time_settings({tuner_file_setting(product_index)}, default_path_val, false);
+    std::vector<double> default_times_list;
+    for (const TimedRun& run_val : measured_lines(default_path_val)) default_times_list.push_back(run_val.milliseconds);
+    if (default_times_list.empty()) stop("the collector timed nothing of the default");
+    std::string default_text_val;
+    for (double time_val : default_times_list) default_text_val += (default_text_val.empty() ? "" : ", ") + std::to_string(time_val).substr(0, 6);
+    std::sort(default_times_list.begin(), default_times_list.end());
+    double default_val = default_times_list[default_times_list.size() / 2];
+    printf("the default (the kernel file's setting), %zu runs: %s ms; the start point, their median: %.4f ms (spread %.1f%%)\n",
+           default_times_list.size(), default_text_val.c_str(), default_val, 100.0 * (default_times_list.back() - default_times_list.front()) / default_val);
+    fflush(stdout);
+
+    // 3. round 0: the kernel file's setting, and random ones
     std::vector<TunerSetting> first_list = {tuner_file_setting(product_index)};
     std::vector<int> order_list(settings_list.size());
     std::iota(order_list.begin(), order_list.end(), 0);
@@ -626,9 +646,9 @@ static void search_command(int product_index, const std::string& folder_val, int
     }
     printf("%s at %d tokens, width %d: %zu settings; round 0 times the file's and %zu random\n", name_val.c_str(), tokens_val, width_val,
            settings_list.size(), first_list.size() - 1);
-    time_settings(first_list);
+    time_settings(first_list, data_path_val, true);
 
-    // 3. the model, its inputs' scales from every setting at the shape (timed or not)
+    // 4. the model, its inputs' scales from every setting at the shape (timed or not)
     TunerVocabulary vocabulary = read_dictionary(options.text("dictionary", (folder_val + "dictionary.json").c_str()), product_index);
     if ((int)vocabulary.fields_list.size() != fields_val) stop("the dictionary's fields are not the kernel's model file's: change both together");
     TunerConfig config = config_of(vocabulary);
@@ -651,20 +671,21 @@ static void search_command(int product_index, const std::string& folder_val, int
     std::vector<TimedRun> candidates;
     TunerScales scales = {};
     int step_val = 0, stale_val = 0;
-    double best_val = 1e30;
+    double best_ratio_val = 1.0;                                 // a round is new when it beats the default, then the best
 
-    // 4. the rounds
-    for (int round_val = 1; round_val <= rounds_val; round_val++) {
+    // 5. the rounds
+    for (int round_val = 1; rounds_val <= 0 || round_val <= rounds_val; round_val++) {
         // what is timed so far; the best; stop when it has not moved for patience rounds
-        std::vector<TimedRun> measured_list = measured_lines();
+        std::vector<TimedRun> measured_list = measured_lines(data_path_val);
         if (measured_list.empty()) stop("the collector timed nothing");
         std::sort(measured_list.begin(), measured_list.end(), [](const TimedRun& a, const TimedRun& b) { return a.label > b.label; });
-        if (measured_list.front().milliseconds < best_val * 0.999) best_val = measured_list.front().milliseconds, stale_val = 0;
+        const TimedRun& best_run_val = measured_list.front();         // the lowest ratio to the default around it
+        if (best_run_val.ratio < best_ratio_val * 0.999) best_ratio_val = best_run_val.ratio, stale_val = 0;
         else stale_val++;
-        printf("round %d: %zu timed, the best %.4f ms (%.1f%% of the roofline)%s\n", round_val, measured_list.size(), measured_list.front().milliseconds,
-               100.0 * std::exp(measured_list.front().label), stale_val ? "" : ", new");
+        printf("round %d: %zu timed, the best %.3fx the default's speed (its time over the default's around it %.4f; %.4f ms)%s\n", round_val,
+               measured_list.size(), 1.0 / best_run_val.ratio, best_run_val.ratio, best_run_val.milliseconds, stale_val ? "" : ", new");
         fflush(stdout);
-        if (stale_val >= patience_val) break;
+        if (patience_val > 0 && stale_val >= patience_val) break;
         if (candidates.empty()) {
             candidates = candidate_runs(product_index, tokens_val, width_val, measured_list.front(), at_once_map, settings_list);
             scales = make_scales(candidates);
@@ -715,17 +736,62 @@ static void search_command(int product_index, const std::string& folder_val, int
             if (!timed_set.count(setting_val) && std::find(next_list.begin(), next_list.end(), setting_val) == next_list.end()) next_list.push_back(setting_val);
         }
         if (next_list.empty()) break;                            // every setting timed
-        time_settings(next_list);
+        time_settings(next_list, data_path_val, true);
     }
 
-    // 5. the model as it ended; the fastest timed, as the kernel file's #defines
+    // 6. the model as it ended; the fastest timed against the default; the fastest as the kernel file's #defines
     save_model(folder_val + "model.bin", vocabulary, scales, optimizer);
-    printf("\nsaved %smodel.bin; every timed setting in %s\n", folder_val.c_str(), data_path_val.c_str());
-    Options pick_options;
-    pick_options.values_map["data"] = data_path_val;
-    pick_options.values_map["tokens"] = std::to_string(tokens_val);
-    pick_options.values_map["width"] = std::to_string(width_val);
-    pick_command(product_index, pick_options);
+    printf("\nsaved %smodel.bin; every timed setting in %s, the default's runs in %s\n", folder_val.c_str(), data_path_val.c_str(),
+           default_path_val.c_str());
+
+    // 7. the check: the best verify settings by ratio (not the default), timed again verify-runs times against the default
+    // (every other run in the reverse order); the lowest mean ratio wins only by margin, else the default stays
+    int verify_val = (int)options.number("verify", 5), verify_runs_val = (int)options.number("verify-runs", 5);
+    double margin_val = options.number("margin", 0.01);
+    std::vector<TimedRun> final_list = measured_lines(data_path_val);
+    std::sort(final_list.begin(), final_list.end(), [](const TimedRun& a, const TimedRun& b) { return a.label > b.label; });
+    TunerSetting default_setting_val = tuner_file_setting(product_index);
+    std::vector<TimedRun> top_list;
+    for (const TimedRun& run_val : final_list) {
+        if ((int)top_list.size() >= verify_val) break;
+        if (run_val.ratio <= 0.0 || run_val.setting == default_setting_val) continue;
+        if (std::none_of(top_list.begin(), top_list.end(), [&](const TimedRun& top_val) { return top_val.setting == run_val.setting; }))
+            top_list.push_back(run_val);
+    }
+    std::string verify_path_val = folder_val + "search_" + shape_val + "_verify.csv";
+    std::remove(verify_path_val.c_str());
+    for (int run_index_val = 0; !top_list.empty() && run_index_val < verify_runs_val; run_index_val++) {
+        std::vector<TunerSetting> check_list;
+        for (const TimedRun& top_val : top_list) check_list.push_back(top_val.setting);
+        if (run_index_val % 2) std::reverse(check_list.begin(), check_list.end());
+        time_settings(check_list, verify_path_val, true);
+    }
+    std::map<TunerSetting, std::pair<double, int>> ratio_sums_map;
+    for (const TimedRun& run_val : measured_lines(verify_path_val))
+        if (run_val.ratio > 0.0) ratio_sums_map[run_val.setting].first += run_val.ratio, ratio_sums_map[run_val.setting].second++;
+    printf("\nthe check: the %zu best, timed again %d times against the default (the mean of its time over the default's around it):\n",
+           top_list.size(), verify_runs_val);
+    const TimedRun* winner_ptr = nullptr;
+    double winner_ratio_val = 1.0;
+    for (const TimedRun& top_val : top_list) {
+        const std::pair<double, int>& sum_val = ratio_sums_map[top_val.setting];
+        if (sum_val.second == 0) continue;
+        double mean_val = sum_val.first / sum_val.second;
+        std::string setting_text_val;
+        for (int field_val = 0; field_val < TUNER_SETTING_FIELDS; field_val++)
+            setting_text_val += std::string(field_val ? ", " : "") + TUNER_SETTING_NAMES[field_val] + " " + std::to_string(top_val.setting[field_val]);
+        printf("  %.4f  %.3fx the default's speed (in the search %.4f)  %s\n", mean_val, 1.0 / mean_val, top_val.ratio, setting_text_val.c_str());
+        if (mean_val < winner_ratio_val) winner_ratio_val = mean_val, winner_ptr = &top_val;
+    }
+    printf("the default %.4f ms (the median of %zu runs at the start); ", default_val, default_times_list.size());
+    if (winner_ptr != nullptr && winner_ratio_val < 1.0 - margin_val) {
+        printf("the winner %.3fx its speed, about %.4f ms; %s: %zu settings timed; ", 1.0 / winner_ratio_val, default_val * winner_ratio_val,
+               name_val.c_str(), final_list.size());
+        print_defines(product_index, *winner_ptr);
+    } else {
+        printf("none is %.0f%% faster: the default stays; %s: %zu settings timed; ", 100.0 * margin_val, name_val.c_str(), final_list.size());
+        print_defines(product_index, measured_lines(default_path_val).front());
+    }
 }
 
 /// Runs a kernel's tuner program: search or dictionary, for that kernel only; gives the exit code.

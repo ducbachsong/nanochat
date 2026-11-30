@@ -1,0 +1,314 @@
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/occupancy.csv --occupancy
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536_default.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt
+attention_output_input_grad at 16384 tokens, width 1536: 1 settings
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536_default.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt
+attention_output_input_grad at 16384 tokens, width 1536: 1 settings
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536_default.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt
+attention_output_input_grad at 16384 tokens, width 1536: 1 settings
+the default (the kernel file's setting), 3 runs: 0.1250, 0.1247, 0.1251 ms; the start point, their median: 0.1250 ms (spread 0.3%)
+attention_output_input_grad at 16384 tokens, width 1536: 1464 settings; round 0 times the file's and 15 random
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 1: 16 timed, the best 1.002x the default's speed (its time over the default's around it 0.9980; 0.1239 ms), new
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 2: 32 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms), new
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 3: 48 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 4: 64 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 5: 80 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 6: 96 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 7: 112 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 8: 128 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 9: 144 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 10: 160 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 11: 176 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 12: 192 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 13: 208 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 14: 224 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 15: 240 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 16: 256 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 17: 272 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 18: 288 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 19: 304 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 20: 320 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 21: 336 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 22: 352 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 23: 368 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 24: 384 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 25: 400 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 26: 416 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 27: 432 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 28: 448 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 29: 464 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 30: 480 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 31: 496 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 32: 512 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 33: 528 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 34: 544 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 35: 560 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 36: 576 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 37: 592 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 38: 608 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 39: 624 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 40: 640 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 41: 656 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 42: 672 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 43: 688 timed, the best 1.016x the default's speed (its time over the default's around it 0.9846; 0.1226 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 44: 704 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms), new
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 45: 720 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 46: 736 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 47: 752 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 48: 768 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 49: 784 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 50: 800 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 51: 816 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 52: 832 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 53: 848 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 54: 864 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 55: 880 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 56: 896 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 57: 912 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 58: 928 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 59: 944 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 60: 960 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 61: 976 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 62: 992 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 63: 1008 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 64: 1024 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 65: 1040 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 66: 1056 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 67: 1072 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 68: 1088 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 69: 1104 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 70: 1120 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 71: 1136 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 72: 1152 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 73: 1168 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 74: 1184 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 75: 1200 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 76: 1216 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 77: 1232 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 78: 1248 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 79: 1264 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 80: 1280 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 81: 1296 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 82: 1312 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 83: 1328 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 84: 1344 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 85: 1360 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 86: 1376 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 87: 1392 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 88: 1408 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 89: 1424 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 90: 1440 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 17 settings
+round 91: 1456 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 9 settings
+round 92: 1464 timed, the best 1.023x the default's speed (its time over the default's around it 0.9773; 0.1193 ms)
+
+saved cuda/tuners/attention_output_input_grad/model.bin; every timed setting in cuda/tuners/attention_output_input_grad/search_16384_1536.csv, the default's runs in cuda/tuners/attention_output_input_grad/search_16384_1536_default.csv
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536_verify.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 6 settings
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536_verify.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 6 settings
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536_verify.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 6 settings
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536_verify.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 6 settings
+    $ ./bin/collect_attention_output_input_grad_8bit 16384 1536 cuda/tuners/attention_output_input_grad/search_16384_1536_verify.csv cuda/tuners/attention_output_input_grad/search_16384_1536_next.txt --reference
+attention_output_input_grad at 16384 tokens, width 1536: 6 settings
+
+the check: the 5 best, timed again 5 times against the default (the mean of its time over the default's around it):
+  1.0129  0.987x the default's speed (in the search 0.9773)  row_groups 2, tile_columns 128, stages 4, cluster 1, producer_registers 48, in_flight 0, pingpong 0, promotion_steps 0, staged_rows 0, staged_row_padding 0, block_rows 1, blocks 2, splits 1, sum_threads 0
+  0.9900  1.010x the default's speed (in the search 0.9846)  row_groups 2, tile_columns 128, stages 4, cluster 1, producer_registers 24, in_flight 0, pingpong 0, promotion_steps 8, staged_rows 0, staged_row_padding 0, block_rows 4, blocks 0, splits 1, sum_threads 0
+  0.9962  1.004x the default's speed (in the search 0.9851)  row_groups 2, tile_columns 128, stages 4, cluster 1, producer_registers 48, in_flight 0, pingpong 0, promotion_steps 0, staged_rows 0, staged_row_padding 0, block_rows 4, blocks 2, splits 1, sum_threads 0
+  1.0015  0.998x the default's speed (in the search 0.9903)  row_groups 2, tile_columns 128, stages 4, cluster 1, producer_registers 48, in_flight 0, pingpong 0, promotion_steps 0, staged_rows 0, staged_row_padding 0, block_rows 4, blocks 0, splits 1, sum_threads 0
+  1.0015  0.999x the default's speed (in the search 1.0019)  row_groups 2, tile_columns 128, stages 4, cluster 1, producer_registers 24, in_flight 0, pingpong 0, promotion_steps 4, staged_rows 0, staged_row_padding 0, block_rows 4, blocks 0, splits 1, sum_threads 0
+the default 0.1250 ms (the median of 3 runs at the start); none is 1% faster: the default stays; attention_output_input_grad: 1464 settings timed; for cuda/kernels/prod/attention_output_input_grad_8bit.cuh:
+#define ATTENTION_OUTPUT_INPUT_GRAD_8BIT_ROW_GROUPS 2
+#define ATTENTION_OUTPUT_INPUT_GRAD_8BIT_COLUMNS 128
+#define ATTENTION_OUTPUT_INPUT_GRAD_8BIT_STAGES 4
+#define ATTENTION_OUTPUT_INPUT_GRAD_8BIT_BLOCK_ROWS_PER_GROUP 4
+#define ATTENTION_OUTPUT_INPUT_GRAD_8BIT_CLUSTER 1
+#define ATTENTION_OUTPUT_INPUT_GRAD_8BIT_BLOCKS 0                  // as many as fit at once
+#define ATTENTION_OUTPUT_INPUT_GRAD_8BIT_PRODUCER_REGISTERS 24
+#define ATTENTION_OUTPUT_INPUT_GRAD_8BIT_IN_FLIGHT 0
+#define ATTENTION_OUTPUT_INPUT_GRAD_8BIT_PROMOTION_STEPS 0          // changes the bits a little: check the tests' tolerances

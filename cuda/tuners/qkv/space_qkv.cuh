@@ -16,6 +16,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#include "grid_qkv.cuh"                 // the compiled grid: the collector compiles the same
 
 #define TUNER_KERNELS_FOLDER "cuda/kernels/prod/"        // the tuner's kernels, from the repo's root
 #define TUNER_VOCAB_SIZE 32768                          // nanochat's tokenizer: the head's columns
@@ -28,6 +29,7 @@
 #define TUNER_KIND_COUNT 5
 #define TUNER_SETTING_FIELDS 14                         // the compiled 10, then the launched 4: every tunable #define
 #define TUNER_COMPILED_FIELDS 10
+static_assert(TUNER_COMPILED_FIELDS == TUNER_GRID_FIELDS, "the grid file's fields are the compiled ones");
 #define TUNER_PER_COMPILED 2                            // a shortlist's launches of one compiled setting, at most
 #define TUNER_BLOCKS_TWICE 2                            // blocks: 0, as many as fit at once; this, twice that; -1, one a square
 #define TUNER_ONE_A_SQUARE (-1)
@@ -45,10 +47,6 @@ enum TunerSettingField { ROW_GROUPS_FIELD, TILE_COLUMNS_FIELD, STAGES_FIELD, CLU
 static const char* const TUNER_SETTING_NAMES[TUNER_SETTING_FIELDS] = {
     "row_groups", "tile_columns", "stages", "cluster", "producer_registers", "in_flight", "pingpong", "promotion_steps", "staged_rows",
     "staged_row_padding", "block_rows", "blocks", "splits", "sum_threads"};
-static const int TUNER_SIDE_SQUARES[3][3] = {{2, 128, 4}, {2, 128, 3}, {1, 128, 4}};   // where the promotion and the staged store vary
-static const int TUNER_PROMOTIONS[] = {0, 1, 2, 4, 8};
-static const int TUNER_STAGED_ROWS[] = {16, 32, 64};
-static const int TUNER_STAGED_PADDINGS[] = {0, 4, 8, 16};
 static const int TUNER_SUM_THREADS[] = {128, 256, 512};
 using TunerSetting = std::array<int, TUNER_SETTING_FIELDS>;
 
@@ -154,54 +152,26 @@ inline int tuner_define_int(const std::map<std::string, std::string>& defines, c
 ///
 ///   product_index   in TUNER_PRODUCTS
 inline std::vector<TunerSetting> tuner_compiled_settings(int product_index) {
-    // The grid, at the file's promotion and staged store: the squares the tune sweeps (1 or 2 warpgroups x 64 or 128
-    // columns x 1 to 4 sets; mlp_up with promotion 0: 256 columns, 1 x 1 to 4 and 2 x 1 to 3, and ping-pong 2 x 128
-    // or 256 x 2 to 4), each in clusters of 1 and 2 (ping-pong: 1), the producer's registers 24, 48 and the file's with
-    // 2 warpgroups (with 1: the file's), every steps in flight up to stages - 1 (at most 3). Then the side settings, as
-    // the tunes' part 4: at TUNER_SIDE_SQUARES in clusters of 1 and 2 (the file's registers, nothing in flight), every
-    // other promotion, and (the weight_grads) every other staged store.
+    // grid_qkv.cuh's tuner_compiled_grid at the kernel file's producer registers, promotion and staged store, read from
+    // the file's text (collect_qkv_8bit.cu compiles the same grid from its #defines)
     std::map<std::string, std::string> defines = tuner_file_defines(product_index);
-    int file_registers_val = tuner_define_int(defines, "PRODUCER_REGISTERS", 24);
-    int file_promotion_val = tuner_define_int(defines, "PROMOTION_STEPS", 0);
     bool weight_grad_val = TUNER_PRODUCTS[product_index].kind == WEIGHT_GRAD_KIND;
-    int staged_rows_val = weight_grad_val ? tuner_define_int(defines, "STAGED_ROWS", 0) : 0;
-    int staged_padding_val = weight_grad_val ? tuner_define_int(defines, "STAGED_ROW_PADDING", 0) : 0;
     bool mlp_up_val = std::string(TUNER_PRODUCTS[product_index].name) == "mlp_up";
-    std::vector<std::array<int, 4>> squares_list;          // row_groups, tile_columns, stages, pingpong
-    for (int row_groups_val : {1, 2})
-        for (int tile_columns_val : {64, 128})
-            for (int stages_val = 1; stages_val <= 4; stages_val++) squares_list.push_back({row_groups_val, tile_columns_val, stages_val, 0});
-    if (mlp_up_val && file_promotion_val == 0) {
-        for (int stages_val = 1; stages_val <= 4; stages_val++) squares_list.push_back({1, 256, stages_val, 0});
-        for (int stages_val = 1; stages_val <= 3; stages_val++) squares_list.push_back({2, 256, stages_val, 0});
-        for (int tile_columns_val : {128, 256})
-            for (int stages_val = 2; stages_val <= 4; stages_val++) squares_list.push_back({2, tile_columns_val, stages_val, 1});
-    } else if (mlp_up_val) {
-        for (int stages_val = 2; stages_val <= 4; stages_val++) squares_list.push_back({2, 128, stages_val, 1});
+    static TunerCompiledGrid grid_val;                    // 20 KB: off the stack
+    grid_val = tuner_compiled_grid(mlp_up_val, weight_grad_val, tuner_define_int(defines, "PRODUCER_REGISTERS", 24),
+                                   tuner_define_int(defines, "PROMOTION_STEPS", 0),
+                                   weight_grad_val ? tuner_define_int(defines, "STAGED_ROWS", 0) : 0,
+                                   weight_grad_val ? tuner_define_int(defines, "STAGED_ROW_PADDING", 0) : 0);
+    if (grid_val.count > TUNER_MAX_COMPILED) {
+        fprintf(stderr, "error: the grid has more settings than TUNER_MAX_COMPILED\n");
+        exit(EXIT_FAILURE);
     }
     std::vector<TunerSetting> settings_list;
-    for (const std::array<int, 4>& square_val : squares_list) {
-        std::vector<int> clusters_list = square_val[3] ? std::vector<int>{1} : std::vector<int>{1, 2};
-        std::set<int> registers_set = square_val[0] == 2 ? std::set<int>{24, 48, file_registers_val} : std::set<int>{file_registers_val};
-        for (int cluster_val : clusters_list)
-            for (int registers_val : registers_set)
-                for (int in_flight_val = 0; in_flight_val <= std::min(3, square_val[2] - 1); in_flight_val++)
-                    settings_list.push_back({square_val[0], square_val[1], square_val[2], cluster_val, registers_val, in_flight_val,
-                                             square_val[3], file_promotion_val, staged_rows_val, staged_padding_val, 0, 0, 0, 0});
+    for (int setting_index_val = 0; setting_index_val < grid_val.count; setting_index_val++) {
+        TunerSetting setting_val = {};
+        for (int field_val = 0; field_val < TUNER_COMPILED_FIELDS; field_val++) setting_val[field_val] = grid_val.settings[setting_index_val][field_val];
+        settings_list.push_back(setting_val);
     }
-    for (const int (&side_val)[3] : TUNER_SIDE_SQUARES)
-        for (int cluster_val : {1, 2}) {
-            for (int promotion_val : TUNER_PROMOTIONS)
-                if (promotion_val != file_promotion_val)
-                    settings_list.push_back({side_val[0], side_val[1], side_val[2], cluster_val, file_registers_val, 0, 0, promotion_val,
-                                             staged_rows_val, staged_padding_val, 0, 0, 0, 0});
-            if (weight_grad_val)
-                for (int rows_val : TUNER_STAGED_ROWS)
-                    for (int padding_val : TUNER_STAGED_PADDINGS)
-                        if (rows_val != staged_rows_val || padding_val != staged_padding_val)
-                            settings_list.push_back({side_val[0], side_val[1], side_val[2], cluster_val, file_registers_val, 0, 0,
-                                                     file_promotion_val, rows_val, padding_val, 0, 0, 0, 0});
-        }
     return settings_list;
 }
 

@@ -1,0 +1,17 @@
+{
+  "about": "qkv's tuner's dictionary: each field the kernel's settings vary (the model's tokens, in order), its values and the id the model gives each (0: a value it never saw), then the numbers it reads. train_<product> train reads it; train_<product> dictionary writes it from cuda/tuners/qkv/space_qkv.cuh.",
+  "product": "qkv",
+  "categorical": [
+    {"field": "row_groups", "ids": {"1": 1, "2": 2}},
+    {"field": "tile_columns", "ids": {"64": 1, "128": 2}},
+    {"field": "stages", "ids": {"1": 1, "2": 2, "3": 3, "4": 4}},
+    {"field": "cluster", "ids": {"1": 1, "2": 2}},
+    {"field": "producer_registers", "ids": {"24": 1, "48": 2}},
+    {"field": "in_flight", "ids": {"0": 1, "1": 2, "2": 3, "3": 4}},
+    {"field": "promotion_steps", "ids": {"0": 1, "1": 2, "2": 3, "4": 4, "8": 5}},
+    {"field": "block_rows", "ids": {"1": 1, "4": 2, "16": 3, "64": 4}},
+    {"field": "blocks", "ids": {"-1": 1, "0": 2, "2": 3}},
+    {"field": "threads", "ids": {"256": 1, "384": 2}}
+  ],
+  "numeric": ["log_rows", "log_columns", "log_sum", "sms", "log_peak_tflops", "log_gigabytes_per_second", "l2_megabytes", "log_blocks_at_once", "log_launched_blocks", "log_squares", "waves", "last_wave_fill", "log_steps", "shared_kilobytes", "log_roofline_milliseconds", "memory_share"]
+}
