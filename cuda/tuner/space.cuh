@@ -1,9 +1,9 @@
-// space_head_input_grad.cuh — head_input_grad_8bit's settings its tuner searches (cuda/kernels/prod/head_input_grad_8bit.cuh), its sizes
-// at a model's tokens and width, the roofline it is measured against, and the heuristic features; its collector
-// (cuda/tests/tune_machine/collect_head_input_grad_8bit.cu) times the same settings.
+// space.cuh — the 15 8-bit products the tuner searches (cuda/kernels/prod/<product>_8bit.cuh): each one's settings,
+// its sizes at a model's tokens and width, the roofline it is measured against, and the heuristic features; each
+// product's collector (cuda/tests/tune_machine/collect_<product>_8bit.cu) times the same settings.
 
-#ifndef SPACE_HEAD_INPUT_GRAD_CUH
-#define SPACE_HEAD_INPUT_GRAD_CUH
+#ifndef TUNER_SPACE_CUH
+#define TUNER_SPACE_CUH
 
 #include <algorithm>
 #include <array>
@@ -16,7 +16,7 @@
 #include <set>
 #include <string>
 #include <vector>
-#include "grid_head_input_grad.cuh"                 // the compiled grid: the collector compiles the same
+#include "grid.cuh"                     // the compiled grid: the collectors compile the same
 
 #define TUNER_KERNELS_FOLDER "cuda/kernels/prod/"        // the tuner's kernels, from the repo's root
 #define TUNER_VOCAB_SIZE 32768                          // nanochat's tokenizer: the head's columns
@@ -25,7 +25,7 @@
 #define TUNER_FP8_BYTES 1
 #define TUNER_BF16_BYTES 2
 #define TUNER_STREAM_K (-1)                             // splits: stream-K
-#define TUNER_PRODUCT_COUNT 1                          // this tuner's kernel: head_input_grad
+#define TUNER_PRODUCT_COUNT 15                         // the products: the model's kernel token, in TUNER_PRODUCTS' order
 #define TUNER_KIND_COUNT 5
 #define TUNER_SETTING_FIELDS 14                         // the compiled 10, then the launched 4: every tunable #define
 #define TUNER_COMPILED_FIELDS 10
@@ -67,8 +67,24 @@ struct TunerProduct {
     TunerSize rows, columns, sum_length;
 };
 
+// rows, columns and the sum at tokens T and width W: the forwards {T, columns} with a sum of W (mlp_down's of 4W), the
+// input_grads {T, W} with the forward's columns as the sum, the weight_grads {the forward's columns, W} with a sum of T
 static const TunerProduct TUNER_PRODUCTS[TUNER_PRODUCT_COUNT] = {
+    {"qkv", FORWARD_KIND, {1, 0, 0}, {0, 3, 0}, {0, 1, 0}},
+    {"attention_output", FORWARD_KIND, {1, 0, 0}, {0, 1, 0}, {0, 1, 0}},
+    {"mlp_up", FORWARD_GELU_KIND, {1, 0, 0}, {0, 4, 0}, {0, 1, 0}},
+    {"mlp_down", FORWARD_KIND, {1, 0, 0}, {0, 1, 0}, {0, 4, 0}},
+    {"head", FORWARD_KIND, {1, 0, 0}, {0, 0, TUNER_VOCAB_SIZE}, {0, 1, 0}},
+    {"qkv_input_grad", INPUT_GRAD_KIND, {1, 0, 0}, {0, 1, 0}, {0, 3, 0}},
+    {"attention_output_input_grad", INPUT_GRAD_KIND, {1, 0, 0}, {0, 1, 0}, {0, 1, 0}},
+    {"mlp_up_input_grad", INPUT_GRAD_KIND, {1, 0, 0}, {0, 1, 0}, {0, 4, 0}},
+    {"mlp_down_input_grad", INPUT_GRAD_GELU_KIND, {1, 0, 0}, {0, 4, 0}, {0, 1, 0}},
     {"head_input_grad", INPUT_GRAD_KIND, {1, 0, 0}, {0, 1, 0}, {0, 0, TUNER_VOCAB_SIZE}},
+    {"qkv_weight_grad", WEIGHT_GRAD_KIND, {0, 3, 0}, {0, 1, 0}, {1, 0, 0}},
+    {"attention_output_weight_grad", WEIGHT_GRAD_KIND, {0, 1, 0}, {0, 1, 0}, {1, 0, 0}},
+    {"mlp_up_weight_grad", WEIGHT_GRAD_KIND, {0, 4, 0}, {0, 1, 0}, {1, 0, 0}},
+    {"mlp_down_weight_grad", WEIGHT_GRAD_KIND, {0, 1, 0}, {0, 4, 0}, {1, 0, 0}},
+    {"head_weight_grad", WEIGHT_GRAD_KIND, {0, 0, TUNER_VOCAB_SIZE}, {0, 1, 0}, {1, 0, 0}},
 };
 
 
@@ -152,8 +168,8 @@ inline int tuner_define_int(const std::map<std::string, std::string>& defines, c
 ///
 ///   product_index   in TUNER_PRODUCTS
 inline std::vector<TunerSetting> tuner_compiled_settings(int product_index) {
-    // grid_head_input_grad.cuh's tuner_compiled_grid at the kernel file's producer registers, promotion and staged store, read from
-    // the file's text (collect_head_input_grad_8bit.cu compiles the same grid from its #defines)
+    // grid.cuh's tuner_compiled_grid at the kernel file's producer registers, promotion and staged store, read from
+    // the file's text (collect_<product>_8bit.cu compiles the same grid from its #defines)
     std::map<std::string, std::string> defines = tuner_file_defines(product_index);
     bool weight_grad_val = TUNER_PRODUCTS[product_index].kind == WEIGHT_GRAD_KIND;
     bool mlp_up_val = std::string(TUNER_PRODUCTS[product_index].name) == "mlp_up";
@@ -318,4 +334,4 @@ inline TunerAnalytic tuner_analytic(double rows_val, double columns_val, double 
             std::log2(sum_length_val)};
 }
 
-#endif // SPACE_HEAD_INPUT_GRAD_CUH
+#endif // TUNER_SPACE_CUH

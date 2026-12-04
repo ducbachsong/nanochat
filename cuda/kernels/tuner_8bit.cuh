@@ -1,9 +1,10 @@
 // tuner_8bit.cuh — the learned tuner's own kernels, beside main's 8-bit model's: a setting as a set of tokens (no
-// order, no padding), attention without a mask (every token sees every token), the summary token out of the blocks and
-// its gradient back in, the score head, and the ranking loss over each group of settings.
+// order, no padding), attention over the tokens present (a field the setting's kernel does not have is masked: no token
+// sees it), the summary token out of the blocks and its gradient back in, the score head, and the ranking loss over each
+// group of settings.
 //
 //     tensor                                       type in memory   shape
-//     categorical                                  int              {B, C}: each field's value index (0: unseen)
+//     categorical                                  int              {B, C}: each field's value index (0: unseen, -1: masked)
 //     numeric                                      float            {B, N}: each number, scaled
 //     value_table                                  bfloat16         {values, D}: every field's values, one after another
 //     numeric_directions                           bfloat16         {N, D}: a number times its field's direction
@@ -29,7 +30,8 @@
 #define TUNER_SUM_THREADS_PER_BLOCK 256             // the sums over the batch: one block a row or value, a fixed order
 #define TUNER_LOSS_THREADS_PER_BLOCK 256            // the loss: one block a group
 #define TUNER_MAX_CATEGORICAL_FIELDS 24             // the field offsets passed by value
-#define TUNER_ATTENTION_MAX_TOKENS 32               // a setting's tokens at most: C + N + 1 (a weight_grad's 31)
+#define TUNER_ATTENTION_MAX_TOKENS 36               // a setting's tokens at most: C + N + 1 (the shared dictionary's 33);
+                                                    // the backward's shared memory 47 KB, under the 48 KB of static
 #define TUNER_ATTENTION_THREADS_PER_BLOCK ATTENTION_8BIT_HEAD_SIZE   // the attention: one thread a head value
 
 /// Where each categorical field's values start in value_table: field f's value v is row offsets[f] + v.
@@ -40,7 +42,8 @@ struct TunerFieldOffsets {
 // ── the kernels ───────────────────────────────────────────────────────────────
 
 /// Writes the tokens of each setting, a set: a token a categorical field (its value's embedding, the field's own rows
-/// of value_table), a token a number (times its field's direction), the summary token last; no padding, no position.
+/// of value_table; 0 for a masked field), a token a number (times its field's direction), the summary token last; no
+/// padding, no position.
 ///
 ///   tokens_ptr                    {B, T, D}: written, T = C + N + 1
 ///   categorical_ptr, numeric_ptr  {B, C}, {B, N}
@@ -60,8 +63,8 @@ __global__ void tuner_encode_kernel(nv_bfloat16* tokens_ptr, const int* categori
     int b = (int)(index_val / ((size_t)dim_val * seq_len_val));
     float value_val;
     if (t < categorical_count_val) {
-        int row_val = offsets_val.offsets[t] + categorical_ptr[(size_t)b * categorical_count_val + t];
-        value_val = __bfloat162float(value_table_ptr[(size_t)row_val * dim_val + d]);
+        int value_index_val = categorical_ptr[(size_t)b * categorical_count_val + t];   // -1: masked, attention skips it
+        value_val = value_index_val < 0 ? 0.0f : __bfloat162float(value_table_ptr[(size_t)(offsets_val.offsets[t] + value_index_val) * dim_val + d]);
     } else if (t < categorical_count_val + numeric_count_val) {
         int n = t - categorical_count_val;
         value_val = numeric_ptr[(size_t)b * numeric_count_val + n] * __bfloat162float(numeric_directions_ptr[(size_t)n * dim_val + d]);
@@ -106,20 +109,24 @@ __global__ void tuner_encode_backward_kernel(nv_bfloat16* value_table_grad_ptr, 
     }
 }
 
-/// Writes one (setting, head)'s attention, every token seeing every token (a setting is a set: no mask), from query,
-/// key and value in E4M3 (a scale a row), and keeps the probabilities for the backward; one block a (setting, head).
+/// Writes one (setting, head)'s attention, every token seeing every token present (a masked field's token seen by none),
+/// from query, key and value in E4M3 (a scale a row), and keeps the probabilities for the backward; one block a
+/// (setting, head).
 ///
 ///   output_ptr                     {B, T, NH x HS} bfloat16: written, the head's columns
-///   probs_ptr                      {B, NH, T, T} float: written
+///   probs_ptr                      {B, NH, T, T} float: written (0 at a masked key)
 ///   query_8bit_ptr, key_8bit_ptr, value_8bit_ptr           {B, NH, T, HS} E4M3
 ///   query_scales_ptr, key_scales_ptr, value_scales_ptr     {B, NH, T}
-///   num_heads_val, seq_len_val     NH, T (at most TUNER_ATTENTION_MAX_TOKENS)
+///   categorical_ptr                {B, C}: a token t < C with a value index below 0 is masked
+///   num_heads_val, seq_len_val, categorical_count_val      NH, T (at most TUNER_ATTENTION_MAX_TOKENS), C
 __global__ void tuner_attention_forward_kernel(nv_bfloat16* output_ptr, float* probs_ptr, const __nv_fp8_e4m3* query_8bit_ptr,
                                                const __nv_fp8_e4m3* key_8bit_ptr, const __nv_fp8_e4m3* value_8bit_ptr,
                                                const float* query_scales_ptr, const float* key_scales_ptr, const float* value_scales_ptr,
-                                               int num_heads_val, int seq_len_val) {
+                                               const int* categorical_ptr, int num_heads_val, int seq_len_val, int categorical_count_val) {
     // softmax(query keyᵀ / sqrt(HS)) value, the sums in float: thread d holds head value d of every token; the T x T
-    // scores a pair a thread at a time; the softmax a row a thread.
+    // scores a pair a thread at a time; the softmax a row a thread, over the keys present. A masked key's probability is
+    // 0, so its value reaches no token and the backward (from the kept probabilities) sends it no gradient; the numbers
+    // and the summary are never masked, so every row has a key.
     __shared__ float first_list[TUNER_ATTENTION_MAX_TOKENS][ATTENTION_8BIT_HEAD_SIZE];    // query, then value
     __shared__ float second_list[TUNER_ATTENTION_MAX_TOKENS][ATTENTION_8BIT_HEAD_SIZE];   // key
     __shared__ float probs_list[TUNER_ATTENTION_MAX_TOKENS][TUNER_ATTENTION_MAX_TOKENS];
@@ -143,11 +150,14 @@ __global__ void tuner_attention_forward_kernel(nv_bfloat16* output_ptr, float* p
         probs_list[t][j] = sum_val * inverse_sqrt_val;
     }
     __syncthreads();
-    // 3. the softmax over every token, a row a thread; the probabilities kept
+    // 3. the softmax over the keys present, a row a thread; the probabilities kept
+    const int* row_categorical_ptr = categorical_ptr + (size_t)batch_val * categorical_count_val;
+    auto masked = [&](int j) { return j < categorical_count_val && row_categorical_ptr[j] < 0; };
     if (d < T) {
         float largest_val = -FLT_MAX, total_val = 0.0f;
-        for (int j = 0; j < T; j++) largest_val = fmaxf(largest_val, probs_list[d][j]);
-        for (int j = 0; j < T; j++) total_val += (probs_list[d][j] = expf(probs_list[d][j] - largest_val));
+        for (int j = 0; j < T; j++)
+            if (!masked(j)) largest_val = fmaxf(largest_val, probs_list[d][j]);
+        for (int j = 0; j < T; j++) total_val += (probs_list[d][j] = masked(j) ? 0.0f : expf(probs_list[d][j] - largest_val));
         for (int j = 0; j < T; j++) {
             probs_list[d][j] /= total_val;
             probs_ptr[(head_first_row_val + d) * T + j] = probs_list[d][j];
@@ -382,17 +392,18 @@ __global__ void tuner_ranking_loss_kernel(float* losses_ptr, float* scores_grad_
 ///   count_val   the values
 inline int tuner_blocks(size_t count_val) { return (int)CEIL_DIV(count_val, (size_t)TUNER_THREADS_PER_BLOCK); }
 
-/// Writes attention without a mask: query, key and value rounded to E4M3 (main's attention_8bit_round_qkv), then
-/// softmax(query keyᵀ / sqrt(HS)) value over every token.
+/// Writes attention over the tokens present: query, key and value rounded to E4M3 (main's attention_8bit_round_qkv),
+/// then softmax(query keyᵀ / sqrt(HS)) value over every key not masked.
 ///
 ///   output                                    {B, T, NH x HS} bfloat16: written
 ///   probs                                     {B, NH, T, T} float: written, for the backward
 ///   query_8bit, key_8bit, value_8bit          {B, NH, T, HS} E4M3: written
 ///   query_scales, key_scales, value_scales    {B, NH, T} float: written
 ///   qkv                                       {B, T, 3 x NH x HS} bfloat16: the qkv linear's output
+///   categorical                               {B, C} int: the masked fields (below 0)
 inline void tuner_attention_forward(const Tensor& output, const Tensor& probs, const Tensor& query_8bit, const Tensor& key_8bit,
                                     const Tensor& value_8bit, const Tensor& query_scales, const Tensor& key_scales,
-                                    const Tensor& value_scales, const Tensor& qkv) {
+                                    const Tensor& value_scales, const Tensor& qkv, const Tensor& categorical) {
     attention_8bit_round_qkv(query_8bit, key_8bit, value_8bit, query_scales, key_scales, value_scales, qkv);
     size_t heads_val = query_8bit.size(1), tokens_val = query_8bit.size(2);
     if (tokens_val > TUNER_ATTENTION_MAX_TOKENS || query_8bit.size(3) != ATTENTION_8BIT_HEAD_SIZE) {
@@ -403,7 +414,8 @@ inline void tuner_attention_forward(const Tensor& output, const Tensor& probs, c
     tuner_attention_forward_kernel<<<(unsigned)(query_8bit.size(0) * heads_val), TUNER_ATTENTION_THREADS_PER_BLOCK>>>(
         output.data_ptr<nv_bfloat16>(), probs.data(), reinterpret_cast<const __nv_fp8_e4m3*>(query_8bit.data_ptr()),
         reinterpret_cast<const __nv_fp8_e4m3*>(key_8bit.data_ptr()), reinterpret_cast<const __nv_fp8_e4m3*>(value_8bit.data_ptr()),
-        query_scales.data(), key_scales.data(), value_scales.data(), (int)heads_val, (int)tokens_val);
+        query_scales.data(), key_scales.data(), value_scales.data(), categorical.data_ptr<int>(), (int)heads_val, (int)tokens_val,
+        (int)categorical.size(1));
     cudaCheck(cudaGetLastError());
 }
 

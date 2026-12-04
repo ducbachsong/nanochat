@@ -1,13 +1,13 @@
-// model_attention_output_weight_grad.cuh — attention_output_weight_grad_8bit's own tuner (cuda/kernels/prod/attention_output_weight_grad_8bit.cuh): its learned cost model, a small
-// transformer in 8 bits (FP8 E4M3) on an H100's tensor cores, as main's model_8bit.cuh: every product (linear_8bit,
-// gelu_8bit) and attention (tuner_8bit.cuh's, query, key and value in E4M3) in 8 bits, params, grads and activations bfloat16; its settings' fields
-// (dictionary.json beside it) and numbers as a set of tokens (no order, no padding, no mask), blocks of attention over
-// every token, the last (summary) token read out as the predicted
-// log share of the roofline; trained only on its timings to rank each group of its settings, Muon (muon_8bit.cuh) on
-// the matrices and 8-bit AdamW on the rest, as Muon8bit; saved beside it (model.bin).
+// model.cuh — the tuner's learned cost model, one for the 15 8-bit products (cuda/kernels/prod/): a small transformer
+// in 8 bits (FP8 E4M3) on an H100's tensor cores, as main's model_8bit.cuh: every product (linear_8bit, gelu_8bit) and
+// attention (tuner_8bit.cuh's, query, key and value in E4M3) in 8 bits, params, grads and activations bfloat16. A
+// setting is a set of tokens (no order, no padding): the target kernel (a token of its own), each field of the shared
+// dictionary (dictionary.json beside it; a field the kernel does not have is masked), the numbers, and the summary token,
+// read out as the predicted score; trained on every kernel's timings to rank each group of settings (one kernel at one
+// shape), Muon (muon_8bit.cuh) on the matrices and 8-bit AdamW on the rest, as Muon8bit; saved beside it (model.bin).
 //
 //     tensor                                 type in memory                 shape
-//     categorical                            int                            {B, C}: C, the kernel's dictionary's fields
+//     categorical                            int                            {B, C}: C, the dictionary's fields (-1: masked)
 //     numeric                                float                          {B, N}
 //     encoded, block outputs, ln, residual   bfloat16                       {B, T, D}
 //     qkv                                    bfloat16                       {B, T, 3D}
@@ -20,24 +20,23 @@
 //     scores, scores_grad, labels            float                          {B}
 //     mean, rstd                             float                          {B, T}, {B, 1}
 
-#ifndef MODEL_ATTENTION_OUTPUT_WEIGHT_GRAD_CUH
-#define MODEL_ATTENTION_OUTPUT_WEIGHT_GRAD_CUH
+#ifndef TUNER_MODEL_CUH
+#define TUNER_MODEL_CUH
 
-#define TUNER_KERNEL "attention_output_weight_grad"                     // the kernel this model tunes
-#define TUNER_KERNEL_FOLDER "cuda/tuners/attention_output_weight_grad/"   // its dictionary.json and model.bin, from the repo's root
-#define TUNER_KERNEL_FIELDS 14                     // its dictionary's fields, the model's categorical tokens: dictionary.json's, checked
+#define TUNER_FOLDER "cuda/tuner/"             // dictionary.json and model.bin, a folder a kernel for its timings; from the repo's root
+#define TUNER_DICTIONARY_FIELDS 16             // the model's categorical tokens: the kernel and the 15 setting fields (dictionary.json's, checked)
 
 #include <cmath>
 #include <vector>
-#include "../../common/tensor.cuh"
-#include "../../common/tensor_buffer.cuh"                 // TensorBuffer: the params and grads in one allocation each
-#include "../../kernels/gelu_8bit.cuh"                // the MLP's and the readout's linear with GELU in one 8-bit product
-#include "../../kernels/grad_norm.cuh"
-#include "../../kernels/layer_norm.cuh"
-#include "../../kernels/linear_8bit.cuh"              // the other linears: each product's two sides rounded to E4M3
-#include "../../kernels/residual.cuh"
-#include "../../kernels/muon_8bit.cuh"                // muon_update_8bit, and through it adamw_update_8bit
-#include "../../kernels/tuner_8bit.cuh"               // the encoder, the summary, the score head, the ranking loss
+#include "../common/tensor.cuh"
+#include "../common/tensor_buffer.cuh"                 // TensorBuffer: the params and grads in one allocation each
+#include "../kernels/gelu_8bit.cuh"                // the MLP's and the readout's linear with GELU in one 8-bit product
+#include "../kernels/grad_norm.cuh"
+#include "../kernels/layer_norm.cuh"
+#include "../kernels/linear_8bit.cuh"              // the other linears: each product's two sides rounded to E4M3
+#include "../kernels/residual.cuh"
+#include "../kernels/muon_8bit.cuh"                // muon_update_8bit, and through it adamw_update_8bit
+#include "../kernels/tuner_8bit.cuh"               // the encoder, the summary, the score head, the ranking loss
 
 #define TUNER_EMBED_DIM 128          // D: a token's values
 #define TUNER_NUM_HEADS 1            // NH: one head of ATTENTION_8BIT_HEAD_SIZE (128), the head main's 8-bit rounding takes
@@ -48,9 +47,9 @@
 
 static_assert(TUNER_EMBED_DIM / TUNER_NUM_HEADS == ATTENTION_8BIT_HEAD_SIZE, "the attention: heads of ATTENTION_8BIT_HEAD_SIZE");
 
-/// The model's shape: its kernel's dictionary, each categorical field's values (index 0: a value never seen).
+/// The model's shape: the shared dictionary, each categorical field's values (index 0: a value never seen).
 struct TunerConfig {
-    std::vector<int> vocabulary_sizes;       // C of them, the kernel's dictionary's fields: each field's values, not counting 0
+    std::vector<int> vocabulary_sizes;       // C of them, the dictionary's fields: each field's values, not counting 0
     size_t value_rows() const;               // value_table's rows: every field's values + 1
     int categorical_count() const { return (int)vocabulary_sizes.size(); }                                   // C
     int seq_len() const { return categorical_count() + TUNER_NUMERIC_FIELDS + 1; }                        // T: the set and the summary
@@ -236,7 +235,7 @@ inline TunerParams TunerParams::of(const TensorBuffer& buffer, int group, const 
 /// Makes the activations and scratch for batch_size_val settings, all 0.
 ///
 ///   batch_size_val   B: settings a forward takes
-///   config           the kernel's dictionary: its C fields
+///   config           the dictionary: its C fields
 inline TunerActivations::TunerActivations(size_t batch_size_val, const TunerConfig& config) : batch_size(batch_size_val) {
     size_t B = batch_size_val, T = (size_t)config.seq_len(), D = TUNER_EMBED_DIM, NH = TUNER_NUM_HEADS;
     DType bf16 = DType::BFloat16;
@@ -410,7 +409,8 @@ inline void tuner_block_forward(const Tensor& output, const Tensor& input, const
                         activations.qkv_linear);
     tuner_attention_forward(activations.attention_output[layer], activations.attention_probs[layer], activations.query_8bit[layer],
                             activations.key_8bit[layer], activations.value_8bit[layer], activations.query_scales[layer],
-                            activations.key_scales[layer], activations.value_scales[layer], activations.qkv_scratch);
+                            activations.key_scales[layer], activations.value_scales[layer], activations.qkv_scratch,
+                            activations.categorical);
     linear_8bit_forward(activations.branch_output_scratch, activations.attention_output[layer], params.attention_out_weight,
                         params.attention_out_bias, activations.attention_out_linear);
     residual_bf16_forward(activations.residual2[layer], input, activations.branch_output_scratch);
@@ -551,4 +551,4 @@ inline void tuner_backward(const TunerParams& param_grads, const TunerActivation
     cudaCheck(cudaGetLastError());
 }
 
-#endif // MODEL_ATTENTION_OUTPUT_WEIGHT_GRAD_CUH
+#endif // TUNER_MODEL_CUH

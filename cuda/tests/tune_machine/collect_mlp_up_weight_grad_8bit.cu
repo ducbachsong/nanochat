@@ -1,5 +1,5 @@
-// collect_mlp_up_weight_grad_8bit.cu — the settings of mlp_up_weight_grad_8bit (cuda/kernels/prod/) its tuner's search asks for, timed at one
-// model size, a CSV line each: mlp_up_weight_grad's tuner's data (cuda/tuners/mlp_up_weight_grad/). Its settings are cuda/tuners/mlp_up_weight_grad/space_mlp_up_weight_grad.cuh's; change both together.
+// collect_mlp_up_weight_grad_8bit.cu — the settings of mlp_up_weight_grad_8bit (cuda/kernels/prod/) the tuner's search asks for, timed at one
+// model size, a CSV line each: mlp_up_weight_grad's data for the tuner (cuda/tuner/mlp_up_weight_grad/). Its settings are cuda/tuner/space.cuh's; change both together.
 #include <string>
 #include <algorithm>
 #include <array>
@@ -7,16 +7,17 @@
 #include <utility>                     // std::index_sequence
 #include <vector>
 #include "../../kernels/prod/mlp_up_weight_grad_8bit.cuh"
-#include "../../tuners/mlp_up_weight_grad/grid_mlp_up_weight_grad.cuh"   // the compiled grid: the trainer's space_mlp_up_weight_grad.cuh lists the same
+#include "../../tuner/grid.cuh"   // the compiled grid: the tuner's space.cuh lists the same
 #include "../common/test_helpers.h"          // print_test_name
 #include "../tune_helpers.h"          // gpu_milliseconds, peak_bf16_flops, start_tune_log
+#include "sm_clock.h"                 // the SM clock while each setting is timed (NVML)
 
 #define LEARN_TIMED_CALLS 3            // a setting's timings, after one untimed launch: their median
 #define LEARN_LAUNCHES_PER_TIMING 10   // launches back to back in a timing: each launch's host setup (TMA descriptors,
                                        // occupancy) overlaps the GPU's work, so the CPU's load does not change the time
 #define LEARN_SHUFFLE_SEED 1234        // the launches' order
 #define LEARN_BLOCKS_TWICE 2           // a launch's blocks: 0, as many as fit at once; this, twice that; -1, one a square
-#define LEARN_SETTING_FIELDS 14        // a setting's fields: cuda/tuners/mlp_up_weight_grad/space_mlp_up_weight_grad.cuh's TUNER_SETTING_FIELDS
+#define LEARN_SETTING_FIELDS 14        // a setting's fields: cuda/tuner/space.cuh's TUNER_SETTING_FIELDS
 static int model_tokens_val = 16384;   // the model's tokens (rows of the forward products): the run's first argument
 static int model_width_val = 1536;     // the model's width: the run's second argument
 #define GPT2_ROWS model_tokens_val
@@ -100,8 +101,8 @@ struct Compiled
     int (*blocks_at_once_ptr)(void);
 };
 
-/// Every compiled setting: cuda/tuners/mlp_up_weight_grad/grid_mlp_up_weight_grad.cuh's tuner_compiled_grid at this kernel file's #defines (the
-/// trainer's space_mlp_up_weight_grad.cuh lists the same), the kernel compiled at each one here.
+/// Every compiled setting: cuda/tuner/grid.cuh's tuner_compiled_grid at this kernel file's #defines (the
+/// tuner's space.cuh lists the same), the kernel compiled at each one here.
 static constexpr TunerCompiledGrid COMPILED_GRID = tuner_compiled_grid(false, true, MLP_UP_WEIGHT_GRAD_8BIT_PRODUCER_REGISTERS,
                                                                        MLP_UP_WEIGHT_GRAD_8BIT_PROMOTION_STEPS, MLP_UP_WEIGHT_GRAD_8BIT_STAGED_ROWS, MLP_UP_WEIGHT_GRAD_8BIT_STAGED_ROW_PADDING);
 static_assert(COMPILED_GRID.count <= TUNER_MAX_COMPILED, "the grid has more settings than TUNER_MAX_COMPILED: raise it");
@@ -132,7 +133,7 @@ static std::array<Compiled, sizeof...(INDICES)> compiled_list_of(std::index_sequ
 static const std::array<Compiled, COMPILED_GRID.count> COMPILED_LIST = compiled_list_of(std::make_index_sequence<COMPILED_GRID.count>{});
 static const int COMPILED_COUNT = COMPILED_GRID.count;
 
-/// A launch of a compiled setting: as cuda/tuners/mlp_up_weight_grad/space_mlp_up_weight_grad.cuh's tuner_all_settings.
+/// A launch of a compiled setting: as cuda/tuner/space.cuh's tuner_all_settings.
 struct Launch
 {
     int compiled_index_val;
@@ -185,7 +186,7 @@ static std::vector<Launch> every_launch(void)
     return launches_list;
 }
 
-/// Writes a launch's setting fields, in the CSV's and a shortlist's order (cuda/tuners/mlp_up_weight_grad/space_mlp_up_weight_grad.cuh's TUNER_SETTING_NAMES).
+/// Writes a launch's setting fields, in the CSV's and a shortlist's order (cuda/tuner/space.cuh's TUNER_SETTING_NAMES).
 ///
 ///   fields_list   written
 ///   launch_val    the launch
@@ -265,9 +266,10 @@ static int blocks_launched(const Compiled &compiled_val, const Launch &launch_va
 
 /// Gives a launch's time: the median of LEARN_TIMED_CALLS timings of LEARN_LAUNCHES_PER_TIMING back-to-back launches, after one untimed.
 ///
-///   product_val   the product's tensors
-///   launch_val    the setting and its launch
-static float launch_milliseconds(const Product &product_val, const Launch &launch_val)
+///   product_val       the product's tensors
+///   launch_val        the setting and its launch
+///   clock_range_ptr   written if given: the SM clock while the timed calls ran
+static float launch_milliseconds(const Product &product_val, const Launch &launch_val, SmClockRange *clock_range_ptr = nullptr)
 {
     const Compiled &compiled_val = COMPILED_LIST[launch_val.compiled_index_val];
     int blocks_val = blocks_asked(compiled_val, launch_val);
@@ -276,11 +278,16 @@ static float launch_milliseconds(const Product &product_val, const Launch &launc
     };
     run_val();
     float times_list[LEARN_TIMED_CALLS];
+    SmClockSampler sampler_val;
+    sampler_val.start();
     for (int call_index_val = 0; call_index_val < LEARN_TIMED_CALLS; call_index_val++)
         times_list[call_index_val] = gpu_milliseconds([&] {
                                          for (int launch_index_val = 0; launch_index_val < LEARN_LAUNCHES_PER_TIMING; launch_index_val++)
                                              run_val();
                                      }) / LEARN_LAUNCHES_PER_TIMING;
+    SmClockRange clock_range_val = sampler_val.stop();        // after the last timing's sync: the work is done
+    if (clock_range_ptr != nullptr)
+        *clock_range_ptr = clock_range_val;
     std::sort(times_list, times_list + LEARN_TIMED_CALLS);
     return times_list[LEARN_TIMED_CALLS / 2];
 }
@@ -353,14 +360,15 @@ int main(int argc, char **argv)
         fprintf(csv_file_ptr, "gpu,sms,peak_bf16_tflops,peak_gigabytes_per_second,l2_megabytes,product,tokens,width,rows,columns,"
                               "sum_length,row_groups,tile_columns,stages,cluster,producer_registers,in_flight,pingpong,promotion_steps,"
                               "staged_rows,staged_row_padding,block_rows,blocks,splits,sum_threads,threads,blocks_at_once,"
-                              "launched_blocks,milliseconds,reference_milliseconds,ratio\n");
+                              "launched_blocks,milliseconds,reference_milliseconds,ratio,sm_megahertz_lowest,sm_megahertz_highest\n");
     // with a reference: it before and after each setting; the setting's ratio to the mean of the two around it
     float reference_before_val = reference_val ? launch_milliseconds(product_val, launches_list[0]) : 0.0f;
     for (size_t launch_index_val = reference_val ? 1 : 0; launch_index_val < launches_list.size(); launch_index_val++)
     {
         const Launch &launch_val = launches_list[launch_index_val];
         const Compiled &compiled_val = COMPILED_LIST[launch_val.compiled_index_val];
-        float milliseconds_val = launch_milliseconds(product_val, launch_val);
+        SmClockRange clock_range_val;                             // the SM clock while it was timed: 0 without NVML
+        float milliseconds_val = launch_milliseconds(product_val, launch_val, &clock_range_val);
         float reference_milliseconds_val = 0.0f, ratio_val = 0.0f;
         if (reference_val)
         {
@@ -378,8 +386,8 @@ int main(int argc, char **argv)
                 (int)SUM_LENGTH);
         for (int field_val : fields_list)
             fprintf(csv_file_ptr, ",%d", field_val);
-        fprintf(csv_file_ptr, ",%d,%d,%d,%.5f,%.5f,%.5f\n", threads_val, at_once_val, blocks_launched(compiled_val, launch_val, at_once_val),
-                milliseconds_val, reference_milliseconds_val, ratio_val);
+        fprintf(csv_file_ptr, ",%d,%d,%d,%.5f,%.5f,%.5f,%u,%u\n", threads_val, at_once_val, blocks_launched(compiled_val, launch_val, at_once_val),
+                milliseconds_val, reference_milliseconds_val, ratio_val, clock_range_val.lowest, clock_range_val.highest);
         if ((launch_index_val + 1) % 500 == 0)
             fprintf(stderr, "    %zu of %zu\n", launch_index_val + 1, launches_list.size());
     }

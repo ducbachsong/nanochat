@@ -1,5 +1,5 @@
-// grid_attention_output_weight_grad.cuh — attention_output_weight_grad_8bit's compiled settings, one list for both sides: space_attention_output_weight_grad.cuh gives them to the trainer at
-// run time, collect_attention_output_weight_grad_8bit.cu compiles the kernel at each one (its template parameters) at compile time, from the
+// grid.cuh — each 8-bit product's compiled settings, one list for both sides: space.cuh gives them to the trainer at
+// run time, collect_<product>_8bit.cu compiles the kernel at each one (its template parameters) at compile time, from the
 // kernel file's #defines. Nothing included.
 //
 // | name                 | what                                                                                          |
@@ -8,11 +8,11 @@
 // |                      | producer_registers, in_flight, pingpong, promotion_steps, staged_rows, staged_row_padding      |
 // | tuner_compiled_grid  | the grid, from the kernel file's producer registers, promotion and staged store               |
 
-#ifndef GRID_ATTENTION_OUTPUT_WEIGHT_GRAD_CUH
-#define GRID_ATTENTION_OUTPUT_WEIGHT_GRAD_CUH
+#ifndef TUNER_GRID_CUH
+#define TUNER_GRID_CUH
 
 #define TUNER_MAX_COMPILED 512                          // room in a grid: the largest kernel's has 250
-#define TUNER_GRID_FIELDS 10                            // a compiled setting's fields (space_attention_output_weight_grad.cuh's TUNER_COMPILED_FIELDS)
+#define TUNER_GRID_FIELDS 10                            // a compiled setting's fields (space.cuh's TUNER_COMPILED_FIELDS)
 #define TUNER_MAX_SQUARES 32                            // room for the squares: mlp_up's has 30
 
 static constexpr int TUNER_SIDE_SQUARES[3][3] = {{2, 128, 4}, {2, 128, 3}, {1, 128, 4}};   // where the promotion and the staged store vary
@@ -122,4 +122,4 @@ constexpr TunerCompiledGrid tuner_compiled_grid(bool mlp_up_val, bool weight_gra
     return grid_val;
 }
 
-#endif  // GRID_ATTENTION_OUTPUT_WEIGHT_GRAD_CUH
+#endif  // TUNER_GRID_CUH
