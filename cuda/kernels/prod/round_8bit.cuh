@@ -54,15 +54,15 @@ bool round_8bit_delayed_largest(const Round8bitHistory& history_val, const unsig
 
 template <int LOADS_PER_THREAD>
 __global__ void round_8bit_rows_kernel(__nv_fp8_e4m3* rounded_ptr, float* scales_ptr, const nv_bfloat16* input_ptr, int row_length_val);
-__global__ void __launch_bounds__(ROUND_8BIT_TILE_THREADS)
+static __global__ void __launch_bounds__(ROUND_8BIT_TILE_THREADS)
 round_8bit_largest_kernel(unsigned* row_largest_ptr, unsigned* column_largest_ptr, const nv_bfloat16* input_ptr, size_t rows_val,
                           size_t columns_val);
-__global__ void __launch_bounds__(ROUND_8BIT_TILE_THREADS)
+static __global__ void __launch_bounds__(ROUND_8BIT_TILE_THREADS)
 round_8bit_tile_kernel(__nv_fp8_e4m3* rows_8bit_ptr, float* row_scales_ptr, __nv_fp8_e4m3* columns_8bit_ptr, float* column_scales_ptr,
                        const unsigned* row_largest_ptr, const unsigned* column_largest_ptr, const nv_bfloat16* input_ptr,
                        size_t rows_val, size_t columns_val, const unsigned* tensor_largest_ptr, float margin_val,
                        unsigned* next_largest_ptr, float* tensor_scale_ptr);
-__global__ void round_8bit_tensor_largest_kernel(unsigned* largest_ptr, const nv_bfloat16* input_ptr, size_t loads_val);
+static __global__ void round_8bit_tensor_largest_kernel(unsigned* largest_ptr, const nv_bfloat16* input_ptr, size_t loads_val);
 void round_8bit_by_tiles(__nv_fp8_e4m3* rows_8bit_ptr, float* row_scales_ptr, __nv_fp8_e4m3* columns_8bit_ptr, float* column_scales_ptr,
                          const nv_bfloat16* input_ptr, size_t rows_val, size_t columns_val);
 int round_8bit_threads_for(size_t row_length_val);
@@ -250,7 +250,7 @@ __global__ void round_8bit_rows_kernel(__nv_fp8_e4m3* rounded_ptr, float* scales
 ///   column_largest_ptr   {columns} the same, or nullptr (no turned copy wanted)
 ///   input_ptr            {rows, columns} bfloat16, on 16 bytes
 ///   rows_val, columns_val   the shape: columns a multiple of ROUND_8BIT_LOAD_VALUES
-__global__ void __launch_bounds__(ROUND_8BIT_TILE_THREADS)
+static __global__ void __launch_bounds__(ROUND_8BIT_TILE_THREADS)
 round_8bit_largest_kernel(unsigned* row_largest_ptr, unsigned* column_largest_ptr, const nv_bfloat16* input_ptr, size_t rows_val,
                           size_t columns_val) {
     // {rows, columns}, one ROUND_8BIT_TILE x ROUND_8BIT_TILE tile per block (tiles across, blockIdx.x; down,
@@ -315,7 +315,7 @@ round_8bit_largest_kernel(unsigned* row_largest_ptr, unsigned* column_largest_pt
 ///                                           nullptr
 ///   tensor_scale_ptr                        one scale per tensor: that scale, one float, written by the first block's
 ///                                           first thread (the scales lists then nullptr); or nullptr
-__global__ void __launch_bounds__(ROUND_8BIT_TILE_THREADS)
+static __global__ void __launch_bounds__(ROUND_8BIT_TILE_THREADS)
 round_8bit_tile_kernel(__nv_fp8_e4m3* rows_8bit_ptr, float* row_scales_ptr, __nv_fp8_e4m3* columns_8bit_ptr, float* column_scales_ptr,
                        const unsigned* row_largest_ptr, const unsigned* column_largest_ptr, const nv_bfloat16* input_ptr,
                        size_t rows_val, size_t columns_val, const unsigned* tensor_largest_ptr, float margin_val,
@@ -440,7 +440,7 @@ inline void round_8bit_by_tiles(__nv_fp8_e4m3* rows_8bit_ptr, float* row_scales_
 ///   largest_ptr   one unsigned, 0 before: maxed onto
 ///   input_ptr     the tensor, on 16 bytes
 ///   loads_val     its 16-byte loads: its values / ROUND_8BIT_LOAD_VALUES
-__global__ void round_8bit_tensor_largest_kernel(unsigned* largest_ptr, const nv_bfloat16* input_ptr, size_t loads_val) {
+static __global__ void round_8bit_tensor_largest_kernel(unsigned* largest_ptr, const nv_bfloat16* input_ptr, size_t loads_val) {
     // (the float's bits; |value| >= 0, so the bits order as the floats do): each thread reads
     // ROUND_8BIT_LARGEST_LOADS_PER_THREAD 16-byte loads (its block's stretch, a block's width apart), each warp's
     // largest by warp_reduce_max, one atomic max a warp.
