@@ -1,0 +1,38 @@
+{
+  "kernel": {"qkv": 1, "attention_output": 2, "mlp_up": 3, "mlp_down": 4, "head": 5, "qkv_input_grad": 6, "attention_output_input_grad": 7, "mlp_up_input_grad": 8, "mlp_down_input_grad": 9, "head_input_grad": 10, "qkv_weight_grad": 11, "attention_output_weight_grad": 12, "mlp_up_weight_grad": 13, "mlp_down_weight_grad": 14, "head_weight_grad": 15},
+  "knobs": {
+    "m":                            {"512": 16, "768": 17, "1024": 18, "1536": 19, "2048": 20, "2304": 21, "3072": 22, "4096": 23, "16384": 24},
+    "n":                            {"512": 25, "768": 26, "1024": 27, "1536": 28, "2048": 29, "2304": 30, "3072": 31, "4096": 32},
+    "k":                            {"512": 33, "768": 34, "1024": 35, "1536": 36, "2048": 37, "2304": 38, "3072": 39, "4096": 40, "16384": 41},
+    "row_groups":                   {"1": 42, "2": 43},
+    "columns":                      {"64": 44, "128": 45, "256": 46},
+    "stages":                       {"1": 47, "2": 48, "3": 49, "4": 50},
+    "cluster":                      {"1": 51, "2": 52},
+    "producer_registers":           {"24": 53, "32": 54, "48": 55, "96": 56, "168": 57},
+    "in_flight":                    {"0": 58, "1": 59, "2": 60, "3": 61},
+    "promotion_steps":              {"0": 62, "1": 63, "2": 64, "4": 65, "8": 66, "16": 67, "32": 68},
+    "block_rows_per_group":         {"1": 69, "4": 70, "8": 71, "16": 72, "32": 73, "64": 74, "128": 75, "256": 76},
+    "blocks":                       {"0": 77, "128": 78, "256": 79, "512": 80, "1024": 81, "2048": 82, "4096": 83},
+    "pingpong":                     {"0": 84, "1": 85},
+    "staged_rows":                  {"32": 86, "64": 87},
+    "staged_row_padding":           {"4": 88, "8": 89, "16": 90},
+    "splits":                       {"0": 91, "1": 92},
+    "splits_sum_threads_per_block": {"256": 93}
+  },
+  "categories": {
+    "status":          {"ran": 94, "compile_failed": 95, "launch_failed": 96, "wrong_result": 97},
+    "occupancy_limit": {"registers": 98, "shared_memory": 99, "threads": 100, "blocks": 101},
+    "throttle_reason": {"none": 102, "idle": 103, "applications_clocks": 104, "software_power_cap": 105, "hardware_slowdown": 106, "sync_boost": 107, "software_thermal": 108, "hardware_thermal": 109, "hardware_power_brake": 110},
+    "roofline_bound":  {"compute": 111, "memory": 112},
+    "gpu":             {"NVIDIA H100 PCIe": 113}
+  },
+  "numbers": {
+    "compile":   ["registers_per_thread", "spill_store_bytes", "spill_load_bytes", "local_memory_bytes_per_thread", "static_shared_bytes_per_block", "dynamic_shared_bytes_per_block", "constant_memory_bytes", "max_threads_per_block"],
+    "launch":    ["blocks_per_sm", "blocks_at_once", "active_warps_per_sm", "theoretical_occupancy_percent", "launched_blocks", "tiles", "waves", "last_wave_full_percent"],
+    "run":       ["milliseconds", "milliseconds_spread_percent", "tflops", "fp8_peak_percent", "max_error"],
+    "gpu_state": ["sm_clock_mhz", "memory_clock_mhz", "power_watts", "power_cap_watts", "temperature_celsius"],
+    "profile":   ["dram_read_bytes", "dram_write_bytes", "dram_bandwidth_percent", "l2_hit_rate_percent", "l1_throughput_percent", "shared_throughput_percent", "shared_bank_conflicts", "tensor_core_utilization_percent", "achieved_occupancy_percent", "stall_long_scoreboard_percent", "stall_short_scoreboard_percent", "stall_barrier_percent", "stall_math_pipe_throttle_percent", "stall_mio_throttle_percent", "stall_wait_percent", "local_memory_bytes", "instructions_executed", "ipc", "compute_speed_of_light_percent", "memory_speed_of_light_percent"],
+    "derived":   ["flops", "minimum_bytes", "arithmetic_intensity", "shared_bytes_per_block"],
+    "machine":   ["sm_count", "l2_megabytes", "peak_sm_clock_mhz", "peak_fp8_tflops", "peak_bandwidth_gigabytes_per_second", "driver_version", "cuda_version"]
+  }
+}
