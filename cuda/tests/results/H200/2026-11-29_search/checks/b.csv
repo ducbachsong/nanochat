@@ -1,2 +1,0 @@
-gpu,sms,peak_bf16_tflops,peak_gigabytes_per_second,l2_megabytes,product,tokens,width,rows,columns,sum_length,row_groups,tile_columns,stages,cluster,producer_registers,in_flight,pingpong,promotion_steps,staged_rows,staged_row_padding,block_rows,blocks,splits,sum_threads,threads,blocks_at_once,launched_blocks,milliseconds
-NVIDIA H200,132,1070.5,4814.3,60.0,qkv,16384,1536,16384,4608,1536,2,128,4,1,48,0,0,0,0,0,1,0,1,0,384,132,132,0.24764

@@ -1,4 +1,0 @@
-gpu,sms,peak_bf16_tflops,peak_gigabytes_per_second,l2_megabytes,product,tokens,width,rows,columns,sum_length,row_groups,tile_columns,stages,cluster,producer_registers,in_flight,pingpong,promotion_steps,staged_rows,staged_row_padding,block_rows,blocks,splits,sum_threads,threads,blocks_at_once,launched_blocks,milliseconds,reference_milliseconds,ratio
-NVIDIA H100 PCIe,114,819.5,2039.0,50.0,mlp_up_input_grad,16384,1536,16384,1536,6144,2,128,4,1,24,0,0,8,0,0,4,0,1,0,384,114,114,0.44385,0.00000,0.00000
-NVIDIA H100 PCIe,114,819.5,2039.0,50.0,mlp_up_input_grad,16384,1536,16384,1536,6144,2,128,4,1,24,0,0,8,0,0,4,0,1,0,384,114,114,0.44527,0.00000,0.00000
-NVIDIA H100 PCIe,114,819.5,2039.0,50.0,mlp_up_input_grad,16384,1536,16384,1536,6144,2,128,4,1,24,0,0,8,0,0,4,0,1,0,384,114,114,0.43538,0.00000,0.00000
