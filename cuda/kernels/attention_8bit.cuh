@@ -89,9 +89,11 @@ __device__ __forceinline__ float attention_8bit_scale(float row_largest_val) {
     if (row_largest_val == 0.0f) return 1.0f;
     // 2. ratio = mantissa x 2^exponent, mantissa in [0.5, 1): the power of 2 at or above it is 2^(exponent - 1)
     //    when mantissa is exactly 0.5 (ratio a power of 2 itself), else 2^exponent
+    // 3. at least 2^-126, the smallest normal float: 1 / scale (to_stored) is then at most 2^126, not infinity, whose
+    //    0 x infinity would make a row's 0s NaN; a row's values under 2^-126 x 448 just round to small E4M3s or 0
     int exponent_val = 0;
     float mantissa_val = frexpf(row_largest_val / HARDWARE_E4M3_LARGEST, &exponent_val);
-    return ldexpf(1.0f, mantissa_val == 0.5f ? exponent_val - 1 : exponent_val);
+    return ldexpf(1.0f, max(mantissa_val == 0.5f ? exponent_val - 1 : exponent_val, -126));
 }
 
 /// F1: splits qkv into heads and rounds each head row of query, key and value to E4M3, one warp per head row.
