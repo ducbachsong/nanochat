@@ -347,7 +347,9 @@ __global__ void tuner_score_weight_grad_kernel(nv_bfloat16* score_weight_grad_pt
 __global__ void tuner_ranking_loss_kernel(float* losses_ptr, float* scores_grad_ptr, const float* scores_ptr, const float* labels_ptr,
                                           int settings_val, int groups_val, float temperature_val, float regression_weight_val) {
     // One block a group. p = softmax(label / temperature), q = softmax(score / temperature):
-    //     loss = -sum p log q + regression_weight x mean (score - label)²
+    //     loss = sum p (log p - log q) + regression_weight x mean (score - label)²
+    // the ranking part as KL(p || q), ListNet's -sum p log q less p's own entropy: 0 when the scores rank as the
+    // labels do, whatever the group's lines (a step's group repeats lines, so -sum p log q alone never gets near 0)
     //     d loss / d score_i = (q_i - p_i) / temperature + regression_weight x 2 (score_i - label_i) / settings
     // each divided by the groups (the loss is their mean).
     const float* scores_group_ptr = scores_ptr + (size_t)blockIdx.x * settings_val;
@@ -370,12 +372,13 @@ __global__ void tuner_ranking_loss_kernel(float* losses_ptr, float* scores_grad_
     score_sum_val = block_reduce_sum(score_sum_val);
     // 2. the loss's two parts and the gradients
     float listwise_val = 0.0f, squared_val = 0.0f;
-    float log_score_sum_val = logf(score_sum_val);
+    float log_score_sum_val = logf(score_sum_val), log_label_sum_val = logf(label_sum_val);
     for (int i = threadIdx.x; i < settings_val; i += blockDim.x) {
-        float p_val = expf(labels_group_ptr[i] / temperature_val - label_max_val) / label_sum_val;
+        float log_p_val = labels_group_ptr[i] / temperature_val - label_max_val - log_label_sum_val;
+        float p_val = expf(log_p_val);
         float log_q_val = scores_group_ptr[i] / temperature_val - score_max_val - log_score_sum_val;
         float difference_val = scores_group_ptr[i] - labels_group_ptr[i];
-        listwise_val -= p_val * log_q_val;
+        listwise_val += p_val * (log_p_val - log_q_val);
         squared_val += difference_val * difference_val;
         grad_group_ptr[i] = ((expf(log_q_val) - p_val) / temperature_val + regression_weight_val * 2.0f * difference_val / settings_val) /
                             groups_val;
