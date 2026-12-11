@@ -27,8 +27,10 @@ when they are next rewritten.
   `launched`). Code reads them from there and never writes the same fact again.
 - What is particular to one kernel (its inputs, how to make them, its steps) lives in its own run file,
   `cuda/tuner/kernel_runs/<kernel>_run.cuh`. Every run file gives the same names (`kernel_name`, `KernelInput`,
-  `init_kernel_input`, `run_kernel_once`). Its `<kernel>_copy.cu` includes it by name and is built once for each
-  combination of the compiled knobs, each into an object file (`nvcc -c`) that adds its copy to the run file's table.
+  `init_kernel_input`, `run_kernel_once`). There is one copy file for every kernel, `kernel_copy.cu`, which the builder
+  writes into the build folder; it includes no run file itself. Each build puts the kernel's run file in front of it
+  (`nvcc -include`) and builds it once for each combination of the compiled knobs, each into an object file
+  (`nvcc -c`) that adds its copy to the run file's table.
 - A knob is never fixed in code: compiled knobs come from the build (`-DKNOB_...`); launched knobs the built program
   reads straight from `kernels_config.json` itself, and it runs every combination of their values, with no
   command-line arguments.

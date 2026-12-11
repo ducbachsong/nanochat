@@ -19,8 +19,8 @@ constexpr const char* default_dictionary_path = "cuda/tuner/config/dictionary.js
 constexpr const char* default_data_set_folder = "cuda/tuner/data-set";
 // Where the build writes each kernel's object files, logs and program, one folder for each kernel inside.
 constexpr const char* default_build_folder = "cuda/tuner/build";
-// The copy file, the same for every kernel, compiled once for each combination of the kernel's compiled knobs.
-constexpr const char* copy_source_path = "cuda/tuner/kernel_runs/kernel_copy.cu";
+// The name of the copy file the build writes into the build folder, the same for every kernel.
+constexpr const char* copy_source_file_name = "kernel_copy.cu";
 // The file with the main of the program that tunes the kernel.
 constexpr const char* tune_main_path = "cuda/tuner/tune_kernel.cu";
 // Where each kernel's run file is, and the end of its name after the kernel's name: qkv_run.cuh.

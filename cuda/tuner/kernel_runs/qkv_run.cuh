@@ -254,7 +254,8 @@ inline std::map<std::vector<int>, KernelCopy>& kernel_copies() {
 }
 
 /// Adds the copy of qkv built for these compiled knobs to the table of copies, under their values. Returns true, so
-/// kernel_copy.cu can call it when the program starts by keeping its result.
+/// kernel_copy.cu, which build_kernel.cpp writes into the build folder, can call it when the program starts by keeping
+/// its result.
 template <int ROW_GROUPS, int COLUMNS, int STAGES, int CLUSTER, int PRODUCER_REGISTERS, int IN_FLIGHT, int PROMOTION_STEPS>
 bool add_kernel_copy() {
   // A template, so it is compiled only in kernel_copy.cu, where the KNOB_ macros give its values.
