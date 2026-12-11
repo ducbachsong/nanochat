@@ -10,6 +10,7 @@
 #include <cuda_fp8.h>                // FP8 E4M3
 #include "cuda_common.h"             // cudaCheck, check_threads_per_block, warp_reduce_max, HARDWARE_E4M3_LARGEST
 #include "../common/tensor.cuh"          // read4_as_float, read8_as_float, VALUES_PER_BF16_LOAD
+#include "../structures/Round8bitHistory.cuh"
 
 #define ROUND_8BIT_ROW_LENGTH_MULTIPLE 16                                    // row_length's multiple: the products read rows of whole 16-byte pieces
 #define ROUND_8BIT_THREADS_PER_BLOCK 0                                       // as it sits: the default block size, one block a row: 0, chosen by the row's width (round_8bit_threads_for)
@@ -36,16 +37,7 @@ static_assert(ROUND_8BIT_TILE * ROUND_8BIT_STORES_PER_TURNED_ROW % ROUND_8BIT_TI
 // ── the rounding ──────────────────────────────────────────────────────────────
 void round_8bit(const Tensor& rounded_tensor, const Tensor& scales_tensor, const Tensor& input_tensor, bool turned_val = false,
                 int threads_per_block_val = ROUND_8BIT_THREADS_PER_BLOCK);
-void round_8bit_rows_and_columns(const Tensor& rows_8bit_tensor, const Tensor& row_scales_tensor, const Tensor& columns_8bit_tensor,
-                                 const Tensor& column_scales_tensor, const Tensor& input_tensor);
 
-/// What round_8bit_per_tensor keeps for one place in a model from call to call.
-struct Round8bitHistory {
-    // What round_8bit_per_tensor keeps for one place in a model (one tensor of one layer) from call to call: the largest
-    // |value| of the tensor it rounded last, and of the one before, in GPU memory (the float's bits, in turns).
-    Tensor largest_tensor = Tensor::zeros({2});             // the last two tensors' largest |value|, as float bits
-    mutable size_t calls_val = 0;                           // tensors rounded here so far: the last one's slot is (calls - 1) % 2
-};
 void round_8bit_per_tensor(const Tensor& rows_8bit_tensor, const Tensor& columns_8bit_tensor, const Tensor& scale_tensor,
                            const Tensor& input_tensor, const Round8bitHistory* history_ptr = nullptr, bool same_input_val = false);
 bool round_8bit_delayed_largest(const Round8bitHistory& history_val, const unsigned*& scale_largest_ptr, unsigned*& next_largest_ptr);
@@ -54,15 +46,15 @@ bool round_8bit_delayed_largest(const Round8bitHistory& history_val, const unsig
 
 template <int LOADS_PER_THREAD>
 __global__ void round_8bit_rows_kernel(__nv_fp8_e4m3* rounded_ptr, float* scales_ptr, const nv_bfloat16* input_ptr, int row_length_val);
-__global__ void __launch_bounds__(ROUND_8BIT_TILE_THREADS)
+static __global__ void __launch_bounds__(ROUND_8BIT_TILE_THREADS)
 round_8bit_largest_kernel(unsigned* row_largest_ptr, unsigned* column_largest_ptr, const nv_bfloat16* input_ptr, size_t rows_val,
                           size_t columns_val);
-__global__ void __launch_bounds__(ROUND_8BIT_TILE_THREADS)
+static __global__ void __launch_bounds__(ROUND_8BIT_TILE_THREADS)
 round_8bit_tile_kernel(__nv_fp8_e4m3* rows_8bit_ptr, float* row_scales_ptr, __nv_fp8_e4m3* columns_8bit_ptr, float* column_scales_ptr,
                        const unsigned* row_largest_ptr, const unsigned* column_largest_ptr, const nv_bfloat16* input_ptr,
                        size_t rows_val, size_t columns_val, const unsigned* tensor_largest_ptr, float margin_val,
                        unsigned* next_largest_ptr, float* tensor_scale_ptr);
-__global__ void round_8bit_tensor_largest_kernel(unsigned* largest_ptr, const nv_bfloat16* input_ptr, size_t loads_val);
+static __global__ void round_8bit_tensor_largest_kernel(unsigned* largest_ptr, const nv_bfloat16* input_ptr, size_t loads_val);
 void round_8bit_by_tiles(__nv_fp8_e4m3* rows_8bit_ptr, float* row_scales_ptr, __nv_fp8_e4m3* columns_8bit_ptr, float* column_scales_ptr,
                          const nv_bfloat16* input_ptr, size_t rows_val, size_t columns_val);
 int round_8bit_threads_for(size_t row_length_val);
@@ -140,52 +132,6 @@ inline void round_8bit(const Tensor& rounded_tensor, const Tensor& scales_tensor
     }
 }
 
-/// Writes both 8-bit copies of one matrix, as it sits and turned round, in the tile kernels' two reads of it.
-///
-///   rows_8bit_tensor, row_scales_tensor         {rows, columns} E4M3 and {rows} float:
-///                                               written; or both Tensor()
-///   columns_8bit_tensor, column_scales_tensor   {columns, rows} E4M3 and {columns} float:
-///                                               written; or both Tensor()
-///   input_tensor                                bfloat16 {..., columns} (rows = all the other dims); rows and columns
-///                                               multiples of ROUND_8BIT_ROW_LENGTH_MULTIPLE
-inline void round_8bit_rows_and_columns(const Tensor& rows_8bit_tensor, const Tensor& row_scales_tensor, const Tensor& columns_8bit_tensor,
-                                        const Tensor& column_scales_tensor, const Tensor& input_tensor) {
-    // Writes both 8-bit copies of one matrix, in the tile kernels' two reads of it: as it sits (round_8bit's, one scale
-    // per row) and turned round (round_8bit turned's, one scale per column of input). The same bits as those two
-    // calls. Either copy may be left out (Tensor()), not both.
-    // 1. check the tensors; any of them wrong: stop with an error
-    bool has_rows_val = rows_8bit_tensor.numel() > 0;
-    bool has_columns_val = columns_8bit_tensor.numel() > 0;
-    bool fits_val = input_tensor.dim() >= 1 && input_tensor.dtype() == DType::BFloat16 && (has_rows_val || has_columns_val) &&
-                    (size_t)input_tensor.data_ptr() % sizeof(uint4) == 0;
-    size_t columns_val = fits_val ? input_tensor.size(input_tensor.dim() - 1) : 1;
-    size_t rows_val = input_tensor.numel() / columns_val;
-    fits_val = fits_val && rows_val % ROUND_8BIT_ROW_LENGTH_MULTIPLE == 0 && columns_val % ROUND_8BIT_ROW_LENGTH_MULTIPLE == 0;
-    if (has_rows_val)
-        fits_val = fits_val && rows_8bit_tensor.dtype() == DType::E4M3 && row_scales_tensor.dtype() == DType::Float32 &&
-                   rows_8bit_tensor.numel() == rows_val * columns_val &&
-                   rows_8bit_tensor.size(rows_8bit_tensor.dim() - 1) == columns_val &&
-                   row_scales_tensor.numel() == rows_val;
-    if (has_columns_val)
-        fits_val = fits_val && columns_8bit_tensor.dtype() == DType::E4M3 && column_scales_tensor.dtype() == DType::Float32 &&
-                   columns_8bit_tensor.numel() == rows_val * columns_val &&
-                   columns_8bit_tensor.size(columns_8bit_tensor.dim() - 1) == rows_val &&
-                   column_scales_tensor.numel() == columns_val;
-    if (!fits_val) {
-        fprintf(stderr, "error: round_8bit_rows_and_columns needs a bfloat16 input {rows, columns}, both multiples of %d, starting "
-                        "on 16 bytes, and E4M3 copies {rows, columns} with float scales {rows} and/or {columns, rows} "
-                        "with {columns}\n",
-                ROUND_8BIT_ROW_LENGTH_MULTIPLE);
-        exit(EXIT_FAILURE);
-    }
-    // 2. the two reads
-    round_8bit_by_tiles(has_rows_val ? reinterpret_cast<__nv_fp8_e4m3*>(rows_8bit_tensor.data_ptr()) : nullptr,
-                        has_rows_val ? row_scales_tensor.data() : nullptr,
-                        has_columns_val ? reinterpret_cast<__nv_fp8_e4m3*>(columns_8bit_tensor.data_ptr()) : nullptr,
-                        has_columns_val ? column_scales_tensor.data() : nullptr, input_tensor.data_ptr<nv_bfloat16>(), rows_val,
-                        columns_val);
-}
-
 /// Rounds one row to E4M3 per block, reading it once.
 ///
 ///   rounded_ptr      {rows, row_length} E4M3: written
@@ -250,7 +196,7 @@ __global__ void round_8bit_rows_kernel(__nv_fp8_e4m3* rounded_ptr, float* scales
 ///   column_largest_ptr   {columns} the same, or nullptr (no turned copy wanted)
 ///   input_ptr            {rows, columns} bfloat16, on 16 bytes
 ///   rows_val, columns_val   the shape: columns a multiple of ROUND_8BIT_LOAD_VALUES
-__global__ void __launch_bounds__(ROUND_8BIT_TILE_THREADS)
+static __global__ void __launch_bounds__(ROUND_8BIT_TILE_THREADS)
 round_8bit_largest_kernel(unsigned* row_largest_ptr, unsigned* column_largest_ptr, const nv_bfloat16* input_ptr, size_t rows_val,
                           size_t columns_val) {
     // {rows, columns}, one ROUND_8BIT_TILE x ROUND_8BIT_TILE tile per block (tiles across, blockIdx.x; down,
@@ -315,7 +261,7 @@ round_8bit_largest_kernel(unsigned* row_largest_ptr, unsigned* column_largest_pt
 ///                                           nullptr
 ///   tensor_scale_ptr                        one scale per tensor: that scale, one float, written by the first block's
 ///                                           first thread (the scales lists then nullptr); or nullptr
-__global__ void __launch_bounds__(ROUND_8BIT_TILE_THREADS)
+static __global__ void __launch_bounds__(ROUND_8BIT_TILE_THREADS)
 round_8bit_tile_kernel(__nv_fp8_e4m3* rows_8bit_ptr, float* row_scales_ptr, __nv_fp8_e4m3* columns_8bit_ptr, float* column_scales_ptr,
                        const unsigned* row_largest_ptr, const unsigned* column_largest_ptr, const nv_bfloat16* input_ptr,
                        size_t rows_val, size_t columns_val, const unsigned* tensor_largest_ptr, float margin_val,
@@ -440,7 +386,7 @@ inline void round_8bit_by_tiles(__nv_fp8_e4m3* rows_8bit_ptr, float* row_scales_
 ///   largest_ptr   one unsigned, 0 before: maxed onto
 ///   input_ptr     the tensor, on 16 bytes
 ///   loads_val     its 16-byte loads: its values / ROUND_8BIT_LOAD_VALUES
-__global__ void round_8bit_tensor_largest_kernel(unsigned* largest_ptr, const nv_bfloat16* input_ptr, size_t loads_val) {
+static __global__ void round_8bit_tensor_largest_kernel(unsigned* largest_ptr, const nv_bfloat16* input_ptr, size_t loads_val) {
     // (the float's bits; |value| >= 0, so the bits order as the floats do): each thread reads
     // ROUND_8BIT_LARGEST_LOADS_PER_THREAD 16-byte loads (its block's stretch, a block's width apart), each warp's
     // largest by warp_reduce_max, one atomic max a warp.
@@ -472,8 +418,8 @@ __global__ void round_8bit_tensor_largest_kernel(unsigned* largest_ptr, const nv
 ///   same_input_val        see above; needs a history
 inline void round_8bit_per_tensor(const Tensor& rows_8bit_tensor, const Tensor& columns_8bit_tensor, const Tensor& scale_tensor,
                                   const Tensor& input_tensor, const Round8bitHistory* history_ptr, bool same_input_val) {
-    // Writes the 8-bit copies of one matrix with ONE scale for the whole tensor: as it sits and/or turned round (as
-    // round_8bit_rows_and_columns: either may be left out), in one read by the tile kernel, and that scale (a power of 2,
+    // Writes the 8-bit copies of one matrix with ONE scale for the whole tensor: as it sits and/or turned round (either
+    // may be left out), in one read by the tile kernel, and that scale (a power of 2,
     // both copies'). Where the scale comes from:
     //     no history                  this tensor's largest |value|, by a read of its own first: exact
     //     a history, its first call   the same, kept in the history
@@ -541,7 +487,7 @@ inline void round_8bit_per_tensor(const Tensor& rows_8bit_tensor, const Tensor& 
 ///   scale_largest_ptr   given: the largest the scale comes from (a float's bits, GPU memory)
 ///   next_largest_ptr    given: where this tensor's largest goes (0 now)
 inline bool round_8bit_delayed_largest(const Round8bitHistory& history_val, const unsigned*& scale_largest_ptr, unsigned*& next_largest_ptr) {
-    // With one scale for the tensor (mlp_up_8bit_gelu_8bit's gelu_output), as round_8bit_per_tensor's later calls
+    // With one scale for the tensor (product_gelu_8bit_output_8bit_at's gelu_output), as round_8bit_per_tensor's later calls
     // do: the scale is to come from the largest of the tensor rounded there the call before (x
     // ROUND_8BIT_DELAYED_MARGIN), and this tensor's largest is to be maxed into the other slot, zeroed here; the
     // call is counted. On the history's first call there is no largest yet: nothing is done, false, and the caller

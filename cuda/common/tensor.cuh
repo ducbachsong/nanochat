@@ -542,7 +542,7 @@ inline float Tensor::random_normal() {
 // For float one 16-byte load or store; for a 2-byte dtype one 8-byte one, converted on the way.
 // `first` must start on 4 values: 16 bytes for float, 8 for the 2-byte dtypes.
 
-#define VALUES_PER_FLOAT4 4   // values read4_as_float, write4_from_float and atomic_add4_from_float move at once
+#define VALUES_PER_FLOAT4 4   // values read4_as_float and write4_from_float move at once
 
 /// Four values of a 2-byte dtype side by side: 8 bytes, read or written as one.
 template <typename T>
@@ -579,38 +579,6 @@ __device__ __forceinline__ void write4_from_float(T* first, float4 values) {
         four.value[2] = from_float<T>(values.z);
         four.value[3] = from_float<T>(values.w);
         *reinterpret_cast<Four<T>*>(first) = four;
-    }
-}
-
-/// Adds a float4 onto first[0 .. 3] while other threads may add onto the same values.
-///
-///   first    float, half or nv_bfloat16 (T)
-///   values   the 4 floats to add
-template <typename T>
-__device__ __forceinline__ void atomic_add4_from_float(T* first, float4 values) {
-    // Floats: four atomicAdds. A 2-byte dtype (no atomicAdd on a T4): read the 8 bytes, add in float, round, then
-    // write them back with atomicCAS only if they still hold what was read; otherwise go round again.
-    if constexpr (std::is_same<T, float>::value) {
-        atomicAdd(first + 0, values.x);
-        atomicAdd(first + 1, values.y);
-        atomicAdd(first + 2, values.z);
-        atomicAdd(first + 3, values.w);
-    } else {
-        unsigned long long* word = reinterpret_cast<unsigned long long*>(first);
-        unsigned long long seen = *word;
-        unsigned long long read;
-        do {
-            read = seen;
-            Four<T> four;
-            memcpy(&four, &read, 8);
-            four.value[0] = from_float<T>(to_float(four.value[0]) + values.x);
-            four.value[1] = from_float<T>(to_float(four.value[1]) + values.y);
-            four.value[2] = from_float<T>(to_float(four.value[2]) + values.z);
-            four.value[3] = from_float<T>(to_float(four.value[3]) + values.w);
-            unsigned long long sum;
-            memcpy(&sum, &four, 8);
-            seen = atomicCAS(word, read, sum);
-        } while (seen != read);
     }
 }
 

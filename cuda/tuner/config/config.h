@@ -1,11 +1,12 @@
 // config.h: every setting the tuner's code uses, in one place: the paths, the kernel to build, how nvcc builds it,
-// how the data set and its warmup are made, how the model trains, and the keys and words of the JSON files.
+// how the data set is made, how the model trains, and the keys and words of the JSON files.
 //
 // Each path starts from the repository's root, where the programs run.
 #ifndef TUNER_CONFIG_CONFIG_H
 #define TUNER_CONFIG_CONFIG_H
 
 #include <cstddef>
+#include <cstdint>
 
 namespace tuner {
 
@@ -15,7 +16,7 @@ namespace tuner {
 constexpr const char* default_kernels_config_path = "cuda/tuner/config/kernels_config.json";
 // The token id of each kernel, each knob's value and each category.
 constexpr const char* default_dictionary_path = "cuda/tuner/config/dictionary.json";
-// Where each kernel's settings files go: its data set, its warmup and their tokens.
+// Where each kernel's settings files go: its data set and its tokens.
 constexpr const char* default_data_set_folder = "cuda/tuner/data-set";
 // Where the build writes each kernel's object files, logs and program, one folder for each kernel inside.
 constexpr const char* default_build_folder = "cuda/tuner/build";
@@ -65,41 +66,67 @@ constexpr const char* errors_to_output_redirect = "2>&1";
 // The file in the kernel's folder that lists its object files for the link.
 constexpr const char* object_list_file_name = "objects.txt";
 
-// ---- The data set and its warmup ----
+// ---- The data set ----
 
 // The end of a settings file's name, after the kernel's name.
 constexpr const char* kernel_settings_extension = ".csv";
-// How many equal ranges the settings are cut into: each one 10% of the data.
-constexpr std::size_t warmup_range_count = 10;
-// The share of all the settings the warmup takes, from all the ranges together.
-constexpr double warmup_share = 0.10;
-// The random generator's start, so the same data always gives the same warmup.
-constexpr unsigned warmup_seed = 0;
-// What the warmup file adds to the kernel's name: qkv_warmup.csv.
-constexpr const char* warmup_suffix = "_warmup";
 
 // ---- The model ----
 
-// How many numbers each token's row holds.
-constexpr std::size_t embedding_dim = 32;
-// The spread of the random numbers a row starts with: small, so no token outweighs the others before training.
+// How many numbers each token's row holds. The 8-bit attention takes heads of exactly 128 numbers, and a row is its
+// heads side by side, so this is a whole number of 128s: 128 is one head.
+constexpr std::size_t embedding_dim = 128;
+// How many transformer blocks the tokens pass through, one after another.
+constexpr std::size_t block_count = 3;
+// The spread of the random numbers the parameters start with: small, so no token outweighs the others before training.
 constexpr float init_std = 0.02f;
-// The random generator's start, so the same table is made every time.
-constexpr unsigned embedding_table_seed = 0;
-// The random generator's start for the weights, so the same score head is made every time. It differs from the
-// table's, so the weights do not repeat the table's first row.
-constexpr unsigned score_head_seed = 1;
+// The random generator's start for the cost model's first parameters, so the same model is made every time.
+constexpr unsigned cost_model_seed = 2;
+
+// ---- The cost model's training ----
+
+// AdamW's settings. The learning rate is how far a step moves the parameters; beta1 and beta2 are how much of the old
+// first and second moments each step keeps; eps keeps its division from dividing by 0; weight decay pulls the decayed
+// parameters a little toward 0 each step.
+constexpr float adamw_learning_rate = 1e-3f;
+constexpr float adamw_beta1 = 0.9f;
+constexpr float adamw_beta2 = 0.95f;
+constexpr float adamw_eps = 1e-8f;
+constexpr float adamw_weight_decay = 0.01f;
+// The norm all the gradients together are clipped to before a step, so one large gradient cannot throw the model off.
+constexpr float max_gradient_norm = 1.0f;
+// The ranking loss's softness: the smaller, the more it cares only about which setting is fastest.
+constexpr float ranking_temperature = 0.05f;
+// The weight of the squared error added to the ranking loss, which keeps the scores near the real ones.
+constexpr float regression_weight = 0.1f;
+// A batch: this many shapes, each with this many of its timed settings, so the loss compares settings within a shape.
+// The 8-bit products take rows in multiples of 16, so the batch's settings, shapes times settings, must be one too.
+constexpr std::size_t batch_shapes = 16;
+constexpr std::size_t batch_settings_per_shape = 16;
+// The random generator's start for picking each batch's shapes and settings, so the same timings train the same way.
+constexpr unsigned batch_seed = 3;
+
+// ---- Timing a setting ----
+
+// The seed of a kernel's random inputs, so every run times the kernel on the same values.
+constexpr std::uint64_t input_seed = 0;
+// Runs before the timed ones and not counted, so the first launch's extra cost is left out.
+constexpr int warmup_run_count = 3;
+// Runs whose times are kept; the setting's time is their mean.
+constexpr int timed_run_count = 10;
 
 // ---- The tuning ----
 
-// Rounds of train, pick and time after the warmup.
+// Settings picked at random for each shape and timed first, before the model has learned anything.
+constexpr std::size_t random_picks_per_shape = 64;
+// The random generator's start for those picks, so every run times the same first settings.
+constexpr unsigned random_pick_seed = 4;
+// Rounds of train, pick and time after the random settings.
 constexpr int round_count = 10;
 // Settings the model picks to time for each shape in each round.
 constexpr std::size_t picks_per_shape = 10;
-// Times the model trains on every timed setting in each round.
-constexpr int epochs_per_round = 20;
-// How far one training step moves the numbers toward the right score.
-constexpr float learning_rate = 0.01f;
+// Training steps in each round, each on one batch.
+constexpr int train_steps_per_round = 200;
 
 // ---- The GPU ----
 
@@ -108,7 +135,7 @@ constexpr double peak_bf16_tflops = 819.5;
 // The FP8 tensor cores run at twice the bfloat16 rate.
 constexpr double peak_fp8_tflops = 2.0 * peak_bf16_tflops;
 
-// ---- The JSON files' keys and words, and the settings files' size knobs ----
+// ---- The JSON files' keys and words, and the knobs' names ----
 
 // The keys kernels_config.json uses for each kernel and each knob.
 constexpr const char* knobs_key = "knobs";
@@ -125,6 +152,17 @@ constexpr const char* dictionary_categories_key = "categories";
 constexpr const char* m_knob_name = "m";
 constexpr const char* n_knob_name = "n";
 constexpr const char* k_knob_name = "k";
+// The other knobs' names, as kernels_config.json and the settings files write them.
+constexpr const char* row_groups_knob_name = "row_groups";
+constexpr const char* columns_knob_name = "columns";
+constexpr const char* stages_knob_name = "stages";
+constexpr const char* cluster_knob_name = "cluster";
+constexpr const char* producer_registers_knob_name = "producer_registers";
+constexpr const char* in_flight_knob_name = "in_flight";
+constexpr const char* pingpong_knob_name = "pingpong";
+constexpr const char* promotion_steps_knob_name = "promotion_steps";
+constexpr const char* block_rows_per_group_knob_name = "block_rows_per_group";
+constexpr const char* blocks_knob_name = "blocks";
 
 }  // namespace tuner
 

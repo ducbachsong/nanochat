@@ -25,10 +25,6 @@ void attention_8bit_round_qkv(const Tensor& query_8bit_tensor, const Tensor& key
                               const Tensor& query_scales_tensor, const Tensor& key_scales_tensor,
                               const Tensor& value_scales_tensor, const Tensor& qkv_tensor,
                               int threads_per_block_val = ATTENTION_8BIT_THREADS_PER_BLOCK);
-void attention_8bit_turn_back(const Tensor& qkv_rounded_tensor, const Tensor& query_8bit_tensor, const Tensor& key_8bit_tensor,
-                              const Tensor& value_8bit_tensor, const Tensor& query_scales_tensor,
-                              const Tensor& key_scales_tensor, const Tensor& value_scales_tensor,
-                              int threads_per_block_val = ATTENTION_8BIT_THREADS_PER_BLOCK);
 
 // ── for both ────────────────────────────────────────────────────────────
 void attention_8bit_check_copies(const Tensor& qkv_tensor, const Tensor& query_8bit_tensor, const Tensor& key_8bit_tensor,
@@ -153,84 +149,6 @@ __global__ void attention_8bit_round_qkv_kernel(__nv_fp8_e4m3* query_8bit_ptr, _
 }
 
 // ── the turning back ────────────────────────────────────────────────────────────
-
-__global__ void attention_8bit_turn_back_kernel(nv_bfloat16* qkv_rounded_ptr, const __nv_fp8_e4m3* query_8bit_ptr,
-                                                const __nv_fp8_e4m3* key_8bit_ptr, const __nv_fp8_e4m3* value_8bit_ptr,
-                                                const float* query_scales_ptr, const float* key_scales_ptr,
-                                                const float* value_scales_ptr, int num_heads_val, int seq_len_val,
-                                                size_t total_fours_val);
-
-/// Writes query, key and value in bfloat16 from their 8-bit copies, where qkv has them.
-///
-///   qkv_rounded_tensor                                 {batch_size, seq_len, 3 · embed_dim} bfloat16: written
-///   query_8bit_tensor, key_8bit_tensor,
-///   value_8bit_tensor                                  {batch_size, num_heads, seq_len, head_size} E4M3
-///   query_scales_tensor, key_scales_tensor,
-///   value_scales_tensor                                {batch_size, num_heads, seq_len} float
-///   threads_per_block_val                              the block size: whole warps, at most HARDWARE_MAX_THREADS_PER_BLOCK; not
-///                                                      given: ATTENTION_8BIT_THREADS_PER_BLOCK
-inline void attention_8bit_turn_back(const Tensor& qkv_rounded_tensor, const Tensor& query_8bit_tensor,
-                                     const Tensor& key_8bit_tensor, const Tensor& value_8bit_tensor,
-                                     const Tensor& query_scales_tensor, const Tensor& key_scales_tensor,
-                                     const Tensor& value_scales_tensor, int threads_per_block_val) {
-    // Each E4M3 times its row's scale, exact. Used by attention_flash_8bit.cuh's backward; the tests call it to
-    // see the forward's rounded values.
-    // 1. check the launch and the tensors; any of them wrong: stop with an error
-    check_threads_per_block(threads_per_block_val, "8-bit attention's turn-back");
-    attention_8bit_check_copies(qkv_rounded_tensor, query_8bit_tensor, key_8bit_tensor, value_8bit_tensor,
-                                query_scales_tensor, key_scales_tensor, value_scales_tensor);
-    // 2. launch: VALUES_PER_FLOAT4 values of each per thread
-    size_t total_fours_val = query_8bit_tensor.numel() / VALUES_PER_FLOAT4;      // whole: head_size is a multiple of 4
-    attention_8bit_turn_back_kernel<<<(int)CEIL_DIV(total_fours_val, (size_t)threads_per_block_val), threads_per_block_val>>>(
-        qkv_rounded_tensor.data_ptr<nv_bfloat16>(), reinterpret_cast<const __nv_fp8_e4m3*>(query_8bit_tensor.data_ptr()),
-        reinterpret_cast<const __nv_fp8_e4m3*>(key_8bit_tensor.data_ptr()),
-        reinterpret_cast<const __nv_fp8_e4m3*>(value_8bit_tensor.data_ptr()), query_scales_tensor.data(),
-        key_scales_tensor.data(), value_scales_tensor.data(), (int)query_8bit_tensor.size(1),
-        (int)query_8bit_tensor.size(2), total_fours_val);
-    cudaCheck(cudaGetLastError());
-}
-
-/// Turns E4M3 query, key and value back into bfloat16, each times its head row's scale.
-///
-///   qkv_rounded_ptr                                       {batch_size, seq_len, 3 · embed_dim} bfloat16: written
-///   query_8bit_ptr, key_8bit_ptr, value_8bit_ptr          {batch_size, num_heads, seq_len, ATTENTION_8BIT_HEAD_SIZE} E4M3
-///   query_scales_ptr, key_scales_ptr, value_scales_ptr    one float per head row
-///   num_heads_val, seq_len_val                            the shape
-///   total_fours_val                                       an 8-bit tensor's values / VALUES_PER_FLOAT4
-__global__ void attention_8bit_turn_back_kernel(nv_bfloat16* qkv_rounded_ptr, const __nv_fp8_e4m3* query_8bit_ptr,
-                                                const __nv_fp8_e4m3* key_8bit_ptr, const __nv_fp8_e4m3* value_8bit_ptr,
-                                                const float* query_scales_ptr, const float* key_scales_ptr,
-                                                const float* value_scales_ptr, int num_heads_val, int seq_len_val,
-                                                size_t total_fours_val) {
-    // Turns VALUES_PER_FLOAT4 E4M3s of query, key and value back into bfloat16 per thread, each times
-    // its head row's scale, and writes them where qkv has them.
-    size_t thread_index_val = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
-    size_t embed_dim_val = (size_t)num_heads_val * ATTENTION_8BIT_HEAD_SIZE;
-    const __nv_fp8_e4m3* rounded_list[3] = {query_8bit_ptr, key_8bit_ptr, value_8bit_ptr};
-    const float* scales_list[3] = {query_scales_ptr, key_scales_ptr, value_scales_ptr};
-    // Thread n takes fours n, n + every thread launched, ...
-    for (size_t index_val = thread_index_val; index_val < total_fours_val; index_val += (size_t)gridDim.x * blockDim.x) {
-        // 1. which head row the four are in, and where its query part sits in qkv; key and value follow, embed_dim apart
-        size_t value_index_val = index_val * VALUES_PER_FLOAT4;                      // its first value, per head
-        size_t row_index_val = value_index_val / ATTENTION_8BIT_HEAD_SIZE;                    // (batch x num_heads + head) x seq_len + token
-        size_t column_index_val = value_index_val % ATTENTION_8BIT_HEAD_SIZE;
-        size_t batch_head_index_val = row_index_val / seq_len_val;
-        size_t token_index_val = row_index_val % seq_len_val;
-        size_t batch_index_val = batch_head_index_val / num_heads_val;
-        size_t head_index_val = batch_head_index_val % num_heads_val;
-        nv_bfloat16* query_part_ptr = qkv_rounded_ptr + (batch_index_val * seq_len_val + token_index_val) * 3 * embed_dim_val +
-                                      head_index_val * ATTENTION_8BIT_HEAD_SIZE + column_index_val;
-        // 2. each of the three: VALUES_PER_FLOAT4 E4M3s as a float4, times the row's scale, written as bfloat16s
-#pragma unroll
-        for (int part_index_val = 0; part_index_val < 3; part_index_val++) {
-            float4 stored_val = (float4)reinterpret_cast<const __nv_fp8x4_e4m3*>(rounded_list[part_index_val])[index_val];
-            float scale_val = scales_list[part_index_val][row_index_val];
-            write4_from_float(query_part_ptr + part_index_val * embed_dim_val,
-                              make_float4(stored_val.x * scale_val, stored_val.y * scale_val, stored_val.z * scale_val,
-                                          stored_val.w * scale_val));
-        }
-    }
-}
 
 // ── for both ────────────────────────────────────────────────────────────
 

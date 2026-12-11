@@ -18,9 +18,18 @@ when they are next rewritten.
 - The tuner's goal: given a shape (m, n, k), the model predicts the setting of the other knobs that runs fastest
   for it. Settings are compared only within one shape; the fastest setting over all shapes means nothing.
 - `cuda/kernels/`: the kernels. `cuda/common/`: shared code. `cuda/tuner/`: the tuner.
+- On this branch the kernels serve the tuner's model: when the model needs a kernel to work differently, change the
+  kernel's own code, rather than adding a copy, a wrapper or a workaround beside it.
+- A structure a kernel uses lives in `cuda/structures/`, one file each, named for it, not inside the kernel's file:
+  the kernels in `cuda/kernels/` and in `cuda/kernels/prod/` alike.
+- Kernel code is written once. Uses that differ only in their sizes or their default knobs share one kernel file,
+  named for what it works out (`product_8bit`, `weight_grad_8bit`), and structures with the same fields are one
+  structure (`Product8bitCopies`). Each use stays an entry of its own in `kernels_config.json`, with its own run file.
+- A kernel file that only one other kernel file includes is folded into that file, in a section of its own, and
+  deleted (`wgmma_matmul_8bit.cuh` lives inside `linear_8bit.cuh`).
 - Inside `cuda/tuner/`: `structures/` holds the structures (`Error.h` too), `helpers/` the code that serves the rest
-  (`generate_dataset.h`, `generate_warmup_data.h`), `lib/` third-party code (`json.hpp`, nlohmann/json), `data-set/` the
-  data files they write (`qkv.csv`, `qkv_warmup.csv`), and `kernel_runs/` each kernel's run file. Data files never sit
+  (`generate_dataset.h`, `generate_tokenized_dataset.h`), `lib/` third-party code (`json.hpp`, nlohmann/json),
+  `data-set/` the data files they write (`qkv.csv`), and `kernel_runs/` each kernel's run file. Data files never sit
   beside code.
 - Facts about the kernels live in data, not in code: `cuda/tuner/kernels_config.json` holds each kernel's size
   (`m_scale`, `n_scale`, `k_scale`) and its knobs, each knob with its `values` and its `run_type` (`compiled` or
@@ -30,7 +39,12 @@ when they are next rewritten.
   `init_kernel_input`, `run_kernel_once`). There is one copy file for every kernel, `kernel_copy.cu`, which the builder
   writes into the build folder; it includes no run file itself. Each build puts the kernel's run file in front of it
   (`nvcc -include`) and builds it once for each combination of the compiled knobs, each into an object file
-  (`nvcc -c`) that adds its copy to the run file's table.
+  (`nvcc -c`) that adds its copy to the run file's table. The tuning program, `tune_kernel.cu`, gets the run file put
+  in front of it the same way, so it names no kernel itself.
+- Kernels that run the same prod kernel the same way share its run code (`product_8bit_run.cuh`); each one's own run
+  file only gives its `kernel_name` and includes that code.
+- No warmup data set: the tuning's first round times settings picked at random from each shape, and the model's picks
+  follow.
 - A knob is never fixed in code: compiled knobs come from the build (`-DKNOB_...`); launched knobs the built program
   reads straight from `kernels_config.json` itself, and it runs every combination of their values, with no
   command-line arguments.
@@ -52,8 +66,8 @@ when they are next rewritten.
   returns what it made as one struct (`KernelInput`), named for what it is to the next phase.
 - The init phase makes only the kernel's plain inputs and the empty buffers it writes into (`output`, the 8-bit
   `copies`): anything that takes GPU memory is made once there, never inside a run the timing counts. Everything that
-  is part of the kernel itself, such as rounding to 8 bits (`qkv_8bit_round`) as well as the product
-  (`qkv_8bit_rounded_at`), runs together in the run phase.
+  is part of the kernel itself, such as rounding to 8 bits (`product_8bit_round`) as well as the product
+  (`product_8bit_rounded_at`), runs together in the run phase.
 - Order inside a file: the constants, then a list of the functions' declarations, then the main function, then the
   helpers it calls, in the order of the list. In a program, `main` comes before the functions it calls.
 - No path, JSON key, JSON value or name written as a literal inside a function body: each is a `constexpr` constant at
@@ -74,11 +88,12 @@ when they are next rewritten.
   (`CompiledKnob : public Knob`), and a structure's name is singular: it holds one thing (`CompiledKnob`, not
   `CompiledKnobs`).
 - Every structure lives in `cuda/tuner/structures/`, one file each, named for it: the class and its file have the same
-  name, letter for letter (`QkvKernelInput` in `QkvKernelInput.cuh`, `CompiledKnob` in `CompiledKnob.h`). It is a class
-  with private fields ending in `_` and a `get_`/`set_` pair for each field (`get_name()`, `set_name(...)`); a table
-  also gets one entry (`get_row(token_id)`, `set_row(...)`). Code uses only these, never a field. This is chosen over
-  C.131 ("Avoid trivial getters and setters"). Getters and setters get no comment: what the field holds is said once,
-  beside the private field. The private fields come first in the class, then the public getters and setters.
+  name, letter for letter (`Product8bitKernelInput` in `Product8bitKernelInput.cuh`, `CompiledKnob` in
+  `CompiledKnob.h`). It is a class with private fields ending in `_` and a `get_`/`set_` pair for each field
+  (`get_name()`, `set_name(...)`); a table also gets one entry (`get_row(token_id)`, `set_row(...)`). Code uses only
+  these, never a field. This is chosen over C.131 ("Avoid trivial getters and setters"). Getters and setters get no
+  comment: what the field holds is said once, beside the private field. The private fields come first in the class, then
+  the public getters and setters.
 - Fill a structure field by field with its setters and named variables (`knob.set_values(...)`), not by position in
   braces. No structured bindings (`auto [a, b]`): read each part into a variable with its own name.
 - Return several values as a named struct, never `std::tuple` or `std::pair` with unnamed meaning (F.21).
@@ -94,6 +109,8 @@ when they are next rewritten.
 - Keep functions short; one function does one thing (F.2, F.3).
 - Write the way that reads most simply, even when another is shorter or faster: a loop that builds the result one
   step at a time beats a clever counter with carries and flags.
+- Each of a model's tensors has GPU memory of its own. No flat list of all the parameters or gradients with views into
+  it: AdamW and the gradient norm go over the tensors one at a time (`AdamW8bitState`).
 - When code is deleted, everything that only it used goes with it in the same change: helper functions, types,
   `#include`s, parameters that carried its values, and the comments that describe them. Nothing is left unused.
 
@@ -124,6 +141,16 @@ when they are next rewritten.
   (`knob_json`), to tell it from the struct it becomes.
 - A name says whose it is and what kind it is, not only what: `knob_values` and `value_index`, not a bare `values` or
   `position`.
+- A variable that holds a structure carries the structure's whole name, in snake_case, with what is particular to it
+  around it: `train_kernel_settings` and `predicted_kernel_setting` for `KernelSetting`, `best_kernel_run_result` for
+  `KernelRunResult`; not `predicted_setting` or `best_result`.
+- A name says what the value is to the code that uses it, and stays short: the settings a round times and then trains
+  on are `train_kernel_settings`, not `kernel_settings_to_time` or `new_training_kernel_settings`.
+- Ask before renaming anything the user has not named.
+- No prefix that names who uses the code (`tuner_`, `TUNER_`): a kernel, its file and its constants are named for
+  what they do.
+- GPU memory that calls share and use only while they run is a **workspace** (cuBLAS, CUTLASS, llm.c), not scratch:
+  `CostModelWorkspace`.
 - Put the unit in the name when there is one: `peak_milliseconds`, `held_clock_mhz`, `l2_megabytes`.
 - Booleans read as a question: `is_off_clock`, `has_token`, `failed`.
 - A function's name starts with a verb that says what it does: `make_object_file_name`, not `object_name`; a function

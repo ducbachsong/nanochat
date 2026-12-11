@@ -138,7 +138,7 @@ __host__ __device__ constexpr int bits_for_values(unsigned long long count) {
 //                     group 0        group 1          group 2                 group 7
 //        row 17      col 2, 3       col 10, 11       col 18, 19     ...      col 58, 59
 //        row 25      col 2, 3       col 10, 11       col 18, 19     ...      col 58, 59
-//                    sums[0][0-3]   sums[1][0-3]     sums[2][0-3]            sums[7][0-3]   (sums_list, wgmma_matmul_bf16.cuh)
+//                    sums[0][0-3]   sums[1][0-3]     sums[2][0-3]            sums[7][0-3]   (sums_list)
 //
 #define HARDWARE_WARPGROUP_WARPS 4                           // warps that issue one WGMMA together: one per tensor core of the SM
 #define HARDWARE_WARPGROUP_THREADS (HARDWARE_WARPGROUP_WARPS * HARDWARE_THREADS_PER_WARP)   // 4 x 32 = 128

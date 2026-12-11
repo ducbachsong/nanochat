@@ -48,9 +48,9 @@ std::string build_command(const std::vector<CompiledKnob>& compiled_knobs, const
 std::string make_nvcc_flags();
 std::string make_knob_macro_name(const std::string& knob_name);
 std::vector<KernelBuilderObject> select_built_kernel_objects(const std::vector<KernelBuilderObject>& kernel_objects);
-std::string link_objects_into_program(const KernelConfig& kernel_config, const std::vector<KernelBuilderObject>& built_kernel_objects, const std::string& main_path, const std::string& build_folder = default_build_folder);
+std::string link_objects_into_program(const KernelConfig& kernel_config, const std::vector<KernelBuilderObject>& built_kernel_objects, const std::string& run_path, const std::string& main_path, const std::string& build_folder = default_build_folder);
 void write_object_list(const std::vector<KernelBuilderObject>& built_kernel_objects, const std::string& object_list_path);
-std::string make_link_command(const std::string& main_path, const std::string& object_list_path, const std::string& program_path);
+std::string make_link_command(const std::string& run_path, const std::string& main_path, const std::string& object_list_path, const std::string& program_path);
 
 }  // namespace tuner
 
@@ -67,7 +67,7 @@ int main() {
     const std::size_t failed_count = copy_count - built_count;
     std::printf("%zu copies built, %zu failed\n", built_count, failed_count);
 
-    const std::string program_path = link_objects_into_program(kernel_config, built_kernel_objects, tune_main_path);
+    const std::string program_path = link_objects_into_program(kernel_config, built_kernel_objects, run_path, tune_main_path);
     const char* program_text = program_path.c_str();
     std::printf("program: %s\n", program_text);
   } catch (const std::exception& error) {
@@ -235,15 +235,16 @@ std::vector<KernelBuilderObject> select_built_kernel_objects(const std::vector<K
 ///
 ///   kernel_config          the kernel, for its name
 ///   built_kernel_objects   the copies whose build succeeded, as select_built_kernel_objects returns them
+///   run_path               the kernel's run file, put in front of the main file
 ///   main_path              the file with the program's main
 ///   build_folder           where the kernel's folder of object files is; default_build_folder when not given
-std::string link_objects_into_program(const KernelConfig& kernel_config, const std::vector<KernelBuilderObject>& built_kernel_objects, const std::string& main_path, const std::string& build_folder) {
+std::string link_objects_into_program(const KernelConfig& kernel_config, const std::vector<KernelBuilderObject>& built_kernel_objects, const std::string& run_path, const std::string& main_path, const std::string& build_folder) {
   const std::string& kernel_name = kernel_config.get_name();
   const std::string kernel_folder = build_folder + "/" + kernel_name;
   const std::string object_list_path = kernel_folder + "/" + object_list_file_name;
   const std::string program_path = kernel_folder + "/" + kernel_name;
   write_object_list(built_kernel_objects, object_list_path);
-  const std::string command = make_link_command(main_path, object_list_path, program_path);
+  const std::string command = make_link_command(run_path, main_path, object_list_path, program_path);
   const char* command_text = command.c_str();
   const int exit_code = std::system(command_text);
   if (exit_code != 0) throw Error(error_message::command_failed, command);
@@ -265,19 +266,22 @@ void write_object_list(const std::vector<KernelBuilderObject>& built_kernel_obje
   }
 }
 
-/// Returns the nvcc command that compiles the main file and links it with the object files the list names into one
-/// program.
+/// Returns the nvcc command that compiles the main file, with the kernel's run file in front of it, and links it with
+/// the object files the list names into one program.
 ///
+///   run_path           the kernel's run file, which says which kernel the main file tunes
 ///   main_path          the file with the program's main
 ///   object_list_path   the file that lists the object files, as write_object_list writes it
 ///   program_path       where nvcc writes the program
 ///
-///   example output -> nvcc -O3 -std=c++17 -gencode arch=compute_90a,code=sm_90a cuda/tuner/tune_kernel.cu
-///       --options-file cuda/tuner/build/qkv/objects.txt -o cuda/tuner/build/qkv/qkv
-std::string make_link_command(const std::string& main_path, const std::string& object_list_path, const std::string& program_path) {
+///   example output -> nvcc -O3 -std=c++17 -gencode arch=compute_90a,code=sm_90a -include
+///       cuda/tuner/kernel_runs/qkv_run.cuh cuda/tuner/tune_kernel.cu --options-file cuda/tuner/build/qkv/objects.txt
+///       -o cuda/tuner/build/qkv/qkv
+std::string make_link_command(const std::string& run_path, const std::string& main_path, const std::string& object_list_path, const std::string& program_path) {
   const std::string flags = make_nvcc_flags();
   std::ostringstream command;
-  command << nvcc_path << ' ' << flags << ' ' << main_path << ' ' << options_file_flag << ' ' << object_list_path;
+  command << nvcc_path << ' ' << flags << ' ' << pre_include_flag << ' ' << run_path << ' ' << main_path;
+  command << ' ' << options_file_flag << ' ' << object_list_path;
   command << ' ' << output_flag << ' ' << program_path;
   return command.str();
 }

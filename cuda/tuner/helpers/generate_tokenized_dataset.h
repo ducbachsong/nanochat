@@ -1,6 +1,5 @@
-// generate_tokenized_dataset.h: turns a kernel's settings file, its raw data set or its warmup, into a tokenized
-// data set the model reads: each setting's values replaced by their token ids from dictionary.json. It also reads a
-// tokenized file back.
+// generate_tokenized_dataset.h: turns a kernel's settings file into a tokenized data set the model reads: each
+// setting's values replaced by their token ids from dictionary.json. It also reads a tokenized file back.
 #ifndef TUNER_GENERATE_TOKENIZED_DATASET_H
 #define TUNER_GENERATE_TOKENIZED_DATASET_H
 
@@ -22,7 +21,7 @@ inline std::vector<std::vector<int>> read_setting_tokens(const std::string& toke
 /// commas, under the same first line of names.
 ///
 ///   tokenizer       dictionary.json's tokenizer
-///   settings_path   the settings file to read, such as cuda/tuner/data-set/qkv_warmup.csv
+///   settings_path   the settings file to read, such as cuda/tuner/data-set/qkv.csv
 ///   tokens_path     the file to write the tokens to
 inline void write_setting_tokens(const Tokenizer& tokenizer, const std::string& settings_path, const std::string& tokens_path) {
   std::ifstream settings_file(settings_path);

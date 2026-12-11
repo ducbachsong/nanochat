@@ -1,7 +1,8 @@
-// grad_norm.cuh (main's grad_norm_bf16.cuh) — the norm of all the bfloat16 gradients together, as one long list.
+// grad_norm.cuh (main's grad_norm_bf16.cuh) — the norm of all the bfloat16 gradients together, added onto one tensor
+// at a time.
 //
 //     tensor          type in memory   shape
-//     grads           bfloat16         flat
+//     grads           bfloat16         any shape
 //     block_sums      float            {2, GRAD_NORM_BF16_BLOCKS}
 //     grad_norm       float            {1}
 #ifndef GRAD_NORM_BF16_CUH
@@ -9,55 +10,27 @@
 
 #include "cuda_common.h"          // cudaCheck, check_threads_per_block, block_reduce_sum
 #include "../common/tensor.cuh"          // read8_as_float, VALUES_PER_BF16_LOAD
+#include "../structures/GradNormBf16.cuh"     // GradNormBf16, GRAD_NORM_BF16_BLOCKS, GRAD_NORM_BF16_THREADS
 
 #define GRAD_NORM_BF16_VALUES_PER_LOAD VALUES_PER_BF16_LOAD       // bfloat16s in one 16-byte load: 8
-#define GRAD_NORM_BF16_BLOCKS 512                                 // blocks in the launch, each writes one block sum: fp32/grad_norm.cuh's, not swept for 8 values yet
-#define GRAD_NORM_BF16_THREADS HARDWARE_MAX_THREADS_PER_BLOCK     // the default block size, as fp32/grad_norm.cuh's
 #define GRAD_NORM_BF16_LOAD_BYTES sizeof(uint4)                   // bytes in one load: 16
 
-class GradNormBf16 {
-public:
-    // ── making it ───────────────────────────────────────────────────────────────
-    explicit GradNormBf16(const Tensor& block_sums_tensor);             // {2, GRAD_NORM_BF16_BLOCKS}: the block sums, then the counter
-
-    // ── the norm ────────────────────────────────────────────────────────────────
-    // grad_norm (1 value) = sqrt(sum of every grad²), grads bfloat16
-    void compute(const Tensor& grads_tensor, const Tensor& grad_norm_tensor,
-                 int threads_per_block_val = GRAD_NORM_BF16_THREADS) const;
-
-private:
-    Tensor block_sums_tensor_;           // row 0: each block's sum of squares
-    Tensor blocks_done_tensor_;          // row 1, value 0: blocks that have written their sum; 0 between computes
-};
-
 // ══ the code, in the order of the list above ══════════════════════════════════
-
-/// Makes a GradNormBf16 on a {2, GRAD_NORM_BF16_BLOCKS} float view of a buffer; it allocates nothing.
-///
-///   block_sums_tensor   row 0: the GRAD_NORM_BF16_BLOCKS block sums; row 1, value 0: the counter, 0 at the start
-inline GradNormBf16::GradNormBf16(const Tensor& block_sums_tensor) {
-    if (block_sums_tensor.shape() != Shape({2, GRAD_NORM_BF16_BLOCKS}) || block_sums_tensor.dtype() != DType::Float32) {
-        fprintf(stderr, "error: GradNormBf16 needs float block sums of shape {2, %d}, but got %zu values\n", GRAD_NORM_BF16_BLOCKS,
-                block_sums_tensor.numel());
-        exit(EXIT_FAILURE);
-    }
-    block_sums_tensor_ = block_sums_tensor[0];
-    blocks_done_tensor_ = block_sums_tensor[1][0];
-}
 
 // ── the norm ──────────────────────────────────────────────────────────────────
 
 __global__ void grad_norm_bf16_kernel(float* grad_norm_ptr, float* block_sums_ptr, float* blocks_done_ptr, const nv_bfloat16* grads_ptr,
                                       size_t grads_numel_val, size_t head_values_val);
 
-/// Writes the norm of all of grads into grad_norm.
+/// Adds grads onto the norm in grad_norm: grad_norm becomes sqrt(grad_norm² + the sum of grads' squares). From 0, one
+/// call a tensor gives the norm of all of them together.
 ///
-///   grads_tensor            every gradient, bfloat16, starting anywhere
-///   grad_norm_tensor        1 float: the result
+///   grads_tensor            one tensor's gradients, bfloat16, starting anywhere
+///   grad_norm_tensor        1 float: the norm so far, read; then the norm with grads, written
 ///   threads_per_block_val   the block size: whole warps, at most HARDWARE_MAX_THREADS_PER_BLOCK; not given:
 ///                           GRAD_NORM_BF16_THREADS. Another size adds the squares in another order, so the last bits
 ///                           can change; the same size gives the same bits every run.
-inline void GradNormBf16::compute(const Tensor& grads_tensor, const Tensor& grad_norm_tensor, int threads_per_block_val) const {
+inline void GradNormBf16::add(const Tensor& grads_tensor, const Tensor& grad_norm_tensor, int threads_per_block_val) const {
     // Checks, works out the head (the values before the first 16-byte boundary), then launches
     // grad_norm_bf16_kernel.
     // 1. check the launch and the tensors; any of them wrong: stop with an error
@@ -83,7 +56,7 @@ inline void GradNormBf16::compute(const Tensor& grads_tensor, const Tensor& grad
 
 /// Works out the norm in one kernel, the same bits every run.
 ///
-///   grad_norm_ptr     1 float: the result
+///   grad_norm_ptr     1 float: the norm so far, read; then the norm with grads, written
 ///   block_sums_ptr    one per block
 ///   blocks_done_ptr   the counter of blocks done: 0 at the start, put back to 0 at the end
 ///   grads_ptr         the gradients, bfloat16
@@ -136,9 +109,11 @@ __global__ void grad_norm_bf16_kernel(float* grad_norm_ptr, float* block_sums_pt
     for (size_t block_index_val = threadIdx.x; block_index_val < gridDim.x; block_index_val += blockDim.x)
         total_val += reinterpret_cast<volatile float*>(block_sums_ptr)[block_index_val];
     float all_blocks_total_val = block_reduce_sum(total_val);
-    // 4. the square root; the counter back to 0, ready for the next compute
+    // 4. the norm so far squared, plus these squares, and the square root; the counter back to 0, ready for the next
+    //    tensor. Only this block touches grad_norm, after every block has read its gradients.
     if (threadIdx.x == 0) {
-        *grad_norm_ptr = sqrtf(all_blocks_total_val);
+        float norm_so_far_val = *grad_norm_ptr;
+        *grad_norm_ptr = sqrtf(norm_so_far_val * norm_so_far_val + all_blocks_total_val);
         *blocks_done_ptr = 0.0f;
     }
 }
