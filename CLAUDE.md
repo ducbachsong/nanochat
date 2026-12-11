@@ -43,8 +43,9 @@ when they are next rewritten.
   in front of it the same way, so it names no kernel itself.
 - Kernels that run the same prod kernel the same way share its run code (`product_8bit_run.cuh`); each one's own run
   file only gives its `kernel_name` and includes that code.
-- No warmup data set: the tuning's first round times settings picked at random from each shape, and the model's picks
-  follow.
+- No warmup data set: `generate_dataset.h` writes the settings in a random order, and the tuning reads them one row
+  after another. The first round times the first rows; each round after it times the model's picks and the next rows,
+  and the rounds go on until the model has trained `train_steps` steps, on a warmup and cosine learning-rate schedule.
 - A knob is never fixed in code: compiled knobs come from the build (`-DKNOB_...`); launched knobs the built program
   reads straight from `kernels_config.json` itself, and it runs every combination of their values, with no
   command-line arguments.

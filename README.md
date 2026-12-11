@@ -36,10 +36,12 @@ A knob is either **compiled** or **launched**, as `kernels_config.json` marks it
 - A launched knob is an argument of the kernel launch. The tuning program reads these values from
   `kernels_config.json` and tries every combination of them. m, n and k are launched knobs too.
 
-The tuning program first times a few settings of each shape, picked at random. Then it repeats a round ten times: it
-trains the model on the settings timed so far, the model picks the settings it predicts will be fastest for each shape
-that have not been timed yet, and those get timed. At the end, for each shape, it prints the setting the model
-predicts is fastest beside the fastest setting it actually timed.
+The data set lists the settings in a random order. The tuning program first times its first 576 settings. Then it
+repeats a round until the model has trained 5000 steps, on a learning rate that warms up and then falls along a
+cosine: it trains the model on the settings timed so far, the model picks the settings it predicts will be fastest for
+each shape that have not been timed yet, the data set's next 90 untimed settings are added, and those get timed. At
+the end, for each shape, it prints the setting the model predicts is fastest beside the fastest setting it actually
+timed.
 
 The model is a small transformer whose products run in 8 bits, like the kernels it tunes. A setting is turned into
 tokens, one for each knob's value, with no order between them, and a summary token is added after them. The blocks'

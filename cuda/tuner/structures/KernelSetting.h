@@ -109,20 +109,22 @@ class KernelSetting {
     return kernel_settings;
   }
 
-  /// Returns the first settings in the model's ranking that are not timed yet, the fastest predicted first.
+  /// Returns the first settings in this order that are not timed yet, and adds them to timed_token_ids, since each one
+  /// picked is timed in the same round.
   ///
   ///   kernel_settings     every setting of the kernel
   ///   setting_token_ids   each setting's token ids, in the same order
-  ///   ranked_places       the settings' places, the fastest predicted first
-  ///   timed_token_ids     the token ids of every setting already timed
+  ///   ranked_places       the settings' places, in the order to pick them
+  ///   timed_token_ids     the token ids of every setting already timed or picked; written
   ///   count               how many to pick
-  static std::vector<KernelSetting> pick_untimed_settings(const std::vector<KernelSetting>& kernel_settings, const std::vector<std::vector<int>>& setting_token_ids, const std::vector<std::size_t>& ranked_places, const std::set<std::vector<int>>& timed_token_ids, std::size_t count) {
+  static std::vector<KernelSetting> pick_untimed_settings(const std::vector<KernelSetting>& kernel_settings, const std::vector<std::vector<int>>& setting_token_ids, const std::vector<std::size_t>& ranked_places, std::set<std::vector<int>>& timed_token_ids, std::size_t count) {
     std::vector<KernelSetting> untimed_settings;
     for (const std::size_t place : ranked_places) {
       if (untimed_settings.size() == count) break;
       const std::vector<int>& token_ids = setting_token_ids[place];
       const bool is_timed = timed_token_ids.count(token_ids) > 0;
       if (is_timed) continue;
+      timed_token_ids.insert(token_ids);
       const KernelSetting& kernel_setting = kernel_settings[place];
       untimed_settings.push_back(kernel_setting);
     }

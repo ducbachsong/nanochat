@@ -53,19 +53,20 @@
 #include "structures/CostModelBlockActivations.cuh"
 #include "structures/CostModelTraining.cuh"
 #include "structures/CostModelWorkspace.cuh"
+#include "structures/TrainStepResult.h"
 
 namespace tuner {
 
 // The score bias's values: only the first is used, but AdamW steps a tensor 4 values at a time.
 constexpr std::size_t score_bias_size = 4;
 
-float run_train_step(const CostModel& cost_model, const CostModel& gradients, const CostModelAdamW& cost_model_adamw, const CostModelActivations& activations, const CostModelWorkspace& workspace, const Tensor& real_scores, std::size_t settings_per_shape, int step_number);
+TrainStepResult run_train_step(const CostModel& cost_model, const CostModel& gradients, const CostModelAdamW& cost_model_adamw, const CostModelActivations& activations, const CostModelWorkspace& workspace, const Tensor& real_scores, std::size_t settings_per_shape, int step_number, float learning_rate);
 void run_forward(const CostModel& cost_model, const CostModelActivations& activations, const CostModelWorkspace& workspace);
 void run_block_forward(const Tensor& output, const Tensor& input, const CostModelBlock& block, const CostModelBlockActivations& block_activations, const CostModelWorkspace& workspace);
 float run_ranking_loss(const CostModelActivations& activations, const Tensor& real_scores, const CostModelWorkspace& workspace, std::size_t settings_per_shape);
 void run_backward(const CostModel& gradients, const CostModel& cost_model, const CostModelActivations& activations, const CostModelWorkspace& workspace);
 void run_block_backward(const Tensor& input_grad, const CostModelBlock& block_gradients, const Tensor& output_grad, const Tensor& input, const CostModelBlock& block, const CostModelBlockActivations& block_activations, const CostModelWorkspace& workspace);
-void run_adamw_step(const CostModelAdamW& cost_model_adamw, int step_number);
+void run_adamw_step(const CostModelAdamW& cost_model_adamw, int step_number, float learning_rate);
 CostModelTraining make_cost_model_training(std::size_t vocab_size);
 CostModel make_cost_model(std::size_t vocab_size);
 void init_cost_model(const CostModel& cost_model);
@@ -75,8 +76,8 @@ AdamW8bitState make_adamw_8bit_state(const Tensor& parameter, const Tensor& grad
 CostModelActivations make_cost_model_activations(std::size_t settings, std::size_t knob_count);
 CostModelWorkspace make_cost_model_workspace(std::size_t settings, std::size_t knob_count, std::size_t settings_per_shape);
 
-/// Trains the model one step on a batch of timed settings and returns the batch's loss before the step: the forward,
-/// the loss, the backward, then one AdamW step.
+/// Trains the model one step on a batch of timed settings and returns the batch's loss before the step and the
+/// gradients' norm: the forward, the loss, the backward, then one AdamW step. The step's time is left for the caller.
 ///
 ///   cost_model           the model's parameters; the step changes them
 ///   gradients            the parameters' gradients, all 0 before; they are 0 again after the step
@@ -86,13 +87,20 @@ CostModelWorkspace make_cost_model_workspace(std::size_t settings, std::size_t k
 ///   real_scores          {settings} float: each setting's real score, in the same order as token_ids
 ///   settings_per_shape   how many settings each shape has in the batch
 ///   step_number          which step this is, from 1
-inline float run_train_step(const CostModel& cost_model, const CostModel& gradients, const CostModelAdamW& cost_model_adamw, const CostModelActivations& activations, const CostModelWorkspace& workspace, const Tensor& real_scores, std::size_t settings_per_shape, int step_number) {
+///   learning_rate        how far this step moves the parameters, from the schedule
+inline TrainStepResult run_train_step(const CostModel& cost_model, const CostModel& gradients, const CostModelAdamW& cost_model_adamw, const CostModelActivations& activations, const CostModelWorkspace& workspace, const Tensor& real_scores, std::size_t settings_per_shape, int step_number, float learning_rate) {
   run_forward(cost_model, activations, workspace);
   const float loss = run_ranking_loss(activations, real_scores, workspace, settings_per_shape);
   run_backward(gradients, cost_model, activations, workspace);
   // AdamW's states hold the model's own tensors, so its step moves the model.
-  run_adamw_step(cost_model_adamw, step_number);
-  return loss;
+  run_adamw_step(cost_model_adamw, step_number, learning_rate);
+
+  const Tensor& gradient_norm = cost_model_adamw.get_gradient_norm();
+  const std::vector<float> gradient_norm_values = gradient_norm.tolist<float>();
+  TrainStepResult train_step_result;
+  train_step_result.set_loss(loss);
+  train_step_result.set_gradient_norm(gradient_norm_values[0]);
+  return train_step_result;
 }
 
 /// Works out every setting's predicted score: each token's row from the table, the summary token after them, the
@@ -392,7 +400,8 @@ inline void run_block_backward(const Tensor& input_grad, const CostModelBlock& b
 ///
 ///   cost_model_adamw   AdamW's state for each of the model's tensors
 ///   step_number        which step this is, from 1; AdamW uses it to correct its moments, which start at 0
-inline void run_adamw_step(const CostModelAdamW& cost_model_adamw, int step_number) {
+///   learning_rate      how far this step moves the parameters, from the schedule
+inline void run_adamw_step(const CostModelAdamW& cost_model_adamw, int step_number, float learning_rate) {
   // The norm of all the gradients together: from 0, each tensor's squares are added onto it in turn.
   const std::vector<AdamW8bitState>& adamw_8bit_states = cost_model_adamw.get_adamw_8bit_states();
   const Tensor& gradient_norm = cost_model_adamw.get_gradient_norm();
@@ -425,7 +434,7 @@ inline void run_adamw_step(const CostModelAdamW& cost_model_adamw, int step_numb
     // The kernel decays its first decayed_count values: all of a decayed tensor, none of any other.
     const bool is_decayed = adamw_8bit_state.is_decayed();
     const std::size_t decayed_count = is_decayed ? value_count : 0;
-    adamw_update_8bit(parameter_data, gradient_data, m_data, m_scales_data, sqrt_v_data, sqrt_v_scales_data, value_count, decayed_count, gradient_norm_data, max_gradient_norm, adamw_learning_rate, adamw_beta1, adamw_beta2, adamw_eps, adamw_weight_decay, step_number, master_parameter_data);
+    adamw_update_8bit(parameter_data, gradient_data, m_data, m_scales_data, sqrt_v_data, sqrt_v_scales_data, value_count, decayed_count, gradient_norm_data, max_gradient_norm, learning_rate, adamw_beta1, adamw_beta2, adamw_eps, adamw_weight_decay, step_number, master_parameter_data);
     gradient.zero_();
   }
 }

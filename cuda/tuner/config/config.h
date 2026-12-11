@@ -70,6 +70,8 @@ constexpr const char* object_list_file_name = "objects.txt";
 
 // The end of a settings file's name, after the kernel's name.
 constexpr const char* kernel_settings_extension = ".csv";
+// The random generator's start for the data set's order of settings, so the same knobs always give the same file.
+constexpr unsigned data_set_seed = 4;
 
 // ---- The model ----
 
@@ -85,9 +87,9 @@ constexpr unsigned cost_model_seed = 2;
 
 // ---- The cost model's training ----
 
-// AdamW's settings. The learning rate is how far a step moves the parameters; beta1 and beta2 are how much of the old
-// first and second moments each step keeps; eps keeps its division from dividing by 0; weight decay pulls the decayed
-// parameters a little toward 0 each step.
+// AdamW's settings. The learning rate is how far a step moves the parameters, here its peak, which the schedule below
+// rises to; beta1 and beta2 are how much of the old first and second moments each step keeps; eps keeps its division
+// from dividing by 0; weight decay pulls the decayed parameters a little toward 0 each step.
 constexpr float adamw_learning_rate = 1e-3f;
 constexpr float adamw_beta1 = 0.9f;
 constexpr float adamw_beta2 = 0.95f;
@@ -105,6 +107,12 @@ constexpr std::size_t batch_shapes = 16;
 constexpr std::size_t batch_settings_per_shape = 16;
 // The random generator's start for picking each batch's shapes and settings, so the same timings train the same way.
 constexpr unsigned batch_seed = 3;
+// The training's steps in all, over every round; the tuning stops when the model has trained them all.
+constexpr int train_steps = 5000;
+// The learning rate's schedule: a straight line up to adamw_learning_rate over the first warmup_steps steps, then half
+// a cosine down to min_learning_rate at the last step.
+constexpr int warmup_steps = 200;
+constexpr float min_learning_rate = 0.0f;
 
 // ---- Timing a setting ----
 
@@ -117,16 +125,16 @@ constexpr int timed_run_count = 10;
 
 // ---- The tuning ----
 
-// Settings picked at random for each shape and timed first, before the model has learned anything.
-constexpr std::size_t random_picks_per_shape = 64;
-// The random generator's start for those picks, so every run times the same first settings.
-constexpr unsigned random_pick_seed = 4;
-// Rounds of train, pick and time after the random settings.
-constexpr int round_count = 10;
-// Settings the model picks to time for each shape in each round.
+// Settings timed first, before the model has learned anything: the data set's first rows, which are in a random order.
+constexpr std::size_t first_round_settings = 576;
+// Settings the model picks to time for each shape in each round after the first.
 constexpr std::size_t picks_per_shape = 10;
+// Settings each round after the first also reads from the data set: its next rows not timed yet.
+constexpr std::size_t next_settings_per_round = 90;
 // Training steps in each round, each on one batch.
 constexpr int train_steps_per_round = 200;
+// Training steps between two lines of the training log.
+constexpr int print_loss_every = 10;
 
 // ---- The GPU ----
 

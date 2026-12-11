@@ -1,9 +1,10 @@
 // tune_kernel.cu: the program that tunes one kernel on the GPU, linked with every built copy of it.
 //
-// Its goal: for each shape, the setting of the other knobs that runs fastest. It times a few random settings of each
-// shape first, then repeats rounds: train the model on every setting timed so far, let it pick, for each shape, the
-// settings it predicts fastest that are not timed yet, and time those. At the end it times, for each shape, the setting the model predicts
-// fastest, and prints it beside the fastest one timed.
+// Its goal: for each shape, the setting of the other knobs that runs fastest. It times the data set's first settings
+// first, which are in a random order, then repeats rounds until the model has trained train_steps steps, or every
+// setting is timed: train the model on every setting timed so far, let it pick, for each shape, the settings it
+// predicts fastest that are not timed yet, add the data set's next untimed settings, and time those. At the end it
+// times, for each shape, the setting the model predicts fastest, and prints it beside the fastest one timed.
 //
 // The model is the transformer in cost_model_8bit.cuh. Each training step takes a batch of the same number of timed
 // settings from each of a few shapes, so its loss compares settings only within a shape.
@@ -11,6 +12,7 @@
 // The build puts the kernel's run file in front of this file (nvcc -include), which gives kernel_name, KernelInput and
 // the functions that time one setting, so this program tunes whichever kernel it is built for.
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -29,17 +31,23 @@
 #include "structures/ShapeTrainingSet.h"
 #include "structures/TimedSetting.h"
 #include "structures/Tokenizer.h"
+#include "structures/TrainStepResult.h"
 #include "structures/TrainingBatch.h"
 
 namespace tuner {
 
-std::vector<KernelSetting> pick_random_settings(const std::vector<KernelSetting>& kernel_settings, const std::map<std::vector<int>, std::vector<std::size_t>>& shape_places);
+// The learning rate's cosine needs it.
+constexpr float pi = 3.14159265f;
+
+void sort_settings_by_shape(std::vector<KernelSetting>& kernel_settings, const std::vector<std::string>& knob_names);
+std::vector<KernelSetting> pick_model_settings(const std::vector<KernelSetting>& kernel_settings, const std::vector<std::vector<int>>& setting_token_ids, const std::map<std::vector<int>, std::vector<std::size_t>>& shape_places, const std::vector<float>& predicted_scores, std::set<std::vector<int>>& timed_token_ids);
 float real_score(double tflops);
 void add_shape_training_setting(ShapeTrainingSet& shape_training_set, const std::vector<int>& token_ids, float real_score);
-float train_cost_model(const CostModelTraining& cost_model_training, const CostModelActivations& activations, const CostModelWorkspace& workspace, const Tensor& real_scores, const std::map<std::vector<int>, ShapeTrainingSet>& shape_training_sets, std::mt19937& batch_generator, int first_step_number);
+std::vector<TrainStepResult> train_cost_model(const CostModelTraining& cost_model_training, const CostModelActivations& activations, const CostModelWorkspace& workspace, const Tensor& real_scores, const std::map<std::vector<int>, ShapeTrainingSet>& shape_training_sets, std::mt19937& batch_generator, int first_step_number);
+float make_learning_rate(int step_number);
+void print_train_steps(const std::vector<TrainStepResult>& train_step_results, int first_step_number);
 TrainingBatch make_training_batch(const std::map<std::vector<int>, ShapeTrainingSet>& shape_training_sets, std::mt19937& batch_generator);
 std::vector<float> predict_setting_scores(const CostModel& cost_model, const CostModelActivations& activations, const CostModelWorkspace& workspace, const std::vector<std::vector<int>>& setting_token_ids);
-void print_round(int round, std::size_t timed_count, float loss, const std::map<std::vector<int>, TimedSetting>& best_timed_settings);
 std::vector<std::size_t> rank_settings(const std::vector<float>& predicted_scores, const std::vector<std::size_t>& places);
 void print_shape_result(const std::vector<std::string>& knob_names, const std::vector<int>& shape, const TimedSetting& predicted_timed_setting, const TimedSetting& best_timed_setting);
 void print_timed_setting(const std::vector<std::string>& knob_names, const TimedSetting& timed_setting);
@@ -73,7 +81,8 @@ int main() {
     int step_number = 1;
 
     KernelInput kernel_input;
-    // What every timed setting that ran gave, by shape, for training; and every timed setting, so none is timed twice.
+    // What every timed setting that ran gave, by shape, for training; and every setting timed or picked, so none is
+    // timed twice.
     std::map<std::vector<int>, ShapeTrainingSet> shape_training_sets;
     std::set<std::vector<int>> timed_token_ids;
     // The fastest timed setting of each shape, to compare with the model's pick at the end.
@@ -82,15 +91,22 @@ int main() {
     // Every setting's predicted score, in the settings' order, from the latest round's model.
     std::vector<float> predicted_scores;
 
-    // Round 0 times random settings, since the model has learned nothing yet; each round after it times the model's
-    // picks.
-    std::vector<KernelSetting> train_kernel_settings = pick_random_settings(kernel_settings, shape_places);
-    for (int round = 0; round <= round_count; ++round) {
+    // Every setting's place, in the data set's order, which generate_dataset.h made random: the settings the model does
+    // not pick are read from it one row after another.
+    const std::size_t setting_count = kernel_settings.size();
+    std::vector<std::size_t> setting_places;
+    for (std::size_t place = 0; place < setting_count; ++place) setting_places.push_back(place);
+    // Round 0 times only the data set's first settings, since the model has learned nothing yet. The rounds go on until
+    // the model has trained all its steps, or a round has nothing left to pick: then every setting is timed.
+    std::vector<KernelSetting> train_kernel_settings = KernelSetting::pick_untimed_settings(kernel_settings, setting_token_ids, setting_places, timed_token_ids, first_round_settings);
+    while (!train_kernel_settings.empty() && step_number <= train_steps) {
+      // The kernel's inputs are made again each time the shape changes, which takes far longer than a run, so each
+      // shape's settings are timed together.
+      sort_settings_by_shape(train_kernel_settings, knob_names);
       for (const KernelSetting& train_kernel_setting : train_kernel_settings) {
         const KernelRunResult kernel_run_result = KernelRunResult::time_kernel_setting(kernel_input, knob_names, train_kernel_setting);
         const std::vector<int>& knob_values = train_kernel_setting.get_knob_values();
         const std::vector<int> token_ids = tokenizer.convert_setting_to_token_ids(knob_names, knob_values);
-        timed_token_ids.insert(token_ids);
         const bool ran = kernel_run_result.has_run();
         if (!ran) continue;
 
@@ -110,20 +126,17 @@ int main() {
         }
       }
 
-      const float loss = train_cost_model(cost_model_training, activations, workspace, real_scores, shape_training_sets, batch_generator, step_number);
-      step_number += train_steps_per_round;
-      const std::size_t timed_count = timed_token_ids.size();
-      print_round(round, timed_count, loss, best_timed_settings);
+      const std::vector<TrainStepResult> train_step_results = train_cost_model(cost_model_training, activations, workspace, real_scores, shape_training_sets, batch_generator, step_number);
+      print_train_steps(train_step_results, step_number);
+      const int trained_step_count = static_cast<int>(train_step_results.size());
+      step_number += trained_step_count;
 
-      // For each shape, the model ranks its settings, and the first ones not timed yet are timed next.
+      // For each shape, the model's picks, then the data set's next untimed settings, so the model also learns about
+      // the settings it ranks low. The model picks first, so the next rows cannot take its settings.
       predicted_scores = predict_setting_scores(cost_model, activations, workspace, setting_token_ids);
-      train_kernel_settings.clear();
-      for (const auto& shape_entry : shape_places) {
-        const std::vector<std::size_t>& places = shape_entry.second;
-        const std::vector<std::size_t> ranked_places = rank_settings(predicted_scores, places);
-        const std::vector<KernelSetting> picked_kernel_settings = KernelSetting::pick_untimed_settings(kernel_settings, setting_token_ids, ranked_places, timed_token_ids, picks_per_shape);
-        for (const KernelSetting& picked_kernel_setting : picked_kernel_settings) train_kernel_settings.push_back(picked_kernel_setting);
-      }
+      train_kernel_settings = pick_model_settings(kernel_settings, setting_token_ids, shape_places, predicted_scores, timed_token_ids);
+      const std::vector<KernelSetting> next_kernel_settings = KernelSetting::pick_untimed_settings(kernel_settings, setting_token_ids, setting_places, timed_token_ids, next_settings_per_round);
+      for (const KernelSetting& next_kernel_setting : next_kernel_settings) train_kernel_settings.push_back(next_kernel_setting);
     }
 
     // The answer for each shape: the setting the last round's model predicts fastest, timed to see how close it comes
@@ -153,27 +166,37 @@ int main() {
 
 namespace tuner {
 
-/// Returns, for each shape, random_picks_per_shape of its settings picked at random, none twice: the first settings to
-/// time, before the model has learned anything.
+/// Puts the settings in order of their shapes, so each shape's settings come one after another.
 ///
-///   kernel_settings   every setting of the kernel
-///   shape_places      each shape's settings' places in kernel_settings
-std::vector<KernelSetting> pick_random_settings(const std::vector<KernelSetting>& kernel_settings, const std::map<std::vector<int>, std::vector<std::size_t>>& shape_places) {
-  std::mt19937 pick_generator(random_pick_seed);
-  std::vector<KernelSetting> random_kernel_settings;
+///   kernel_settings   the settings to order; they change
+///   knob_names        the knobs' names, in the order the settings give their values
+void sort_settings_by_shape(std::vector<KernelSetting>& kernel_settings, const std::vector<std::string>& knob_names) {
+  const auto has_smaller_shape = [&knob_names](const KernelSetting& left_kernel_setting, const KernelSetting& right_kernel_setting) {
+    const std::vector<int> left_shape = left_kernel_setting.make_shape(knob_names);
+    const std::vector<int> right_shape = right_kernel_setting.make_shape(knob_names);
+    return left_shape < right_shape;
+  };
+  // A stable sort keeps each shape's settings in the order they were picked.
+  std::stable_sort(kernel_settings.begin(), kernel_settings.end(), has_smaller_shape);
+}
+
+/// Returns, for each shape, the picks_per_shape settings not timed yet that the model predicts fastest, and adds them
+/// to timed_token_ids.
+///
+///   kernel_settings     every setting of the kernel
+///   setting_token_ids   each setting's token ids, in the same order
+///   shape_places        each shape's settings' places in kernel_settings
+///   predicted_scores    every setting's predicted score, in the settings' order
+///   timed_token_ids     the token ids of every setting already timed or picked; written
+std::vector<KernelSetting> pick_model_settings(const std::vector<KernelSetting>& kernel_settings, const std::vector<std::vector<int>>& setting_token_ids, const std::map<std::vector<int>, std::vector<std::size_t>>& shape_places, const std::vector<float>& predicted_scores, std::set<std::vector<int>>& timed_token_ids) {
+  std::vector<KernelSetting> model_kernel_settings;
   for (const auto& shape_entry : shape_places) {
-    // The shape's places in a random order: the first ones are the picks.
-    std::vector<std::size_t> shuffled_places = shape_entry.second;
-    std::shuffle(shuffled_places.begin(), shuffled_places.end(), pick_generator);
-    const std::size_t shape_setting_count = shuffled_places.size();
-    const std::size_t pick_count = std::min(random_picks_per_shape, shape_setting_count);
-    for (std::size_t pick = 0; pick < pick_count; ++pick) {
-      const std::size_t place = shuffled_places[pick];
-      const KernelSetting& kernel_setting = kernel_settings[place];
-      random_kernel_settings.push_back(kernel_setting);
-    }
+    const std::vector<std::size_t>& places = shape_entry.second;
+    const std::vector<std::size_t> ranked_places = rank_settings(predicted_scores, places);
+    const std::vector<KernelSetting> shape_kernel_settings = KernelSetting::pick_untimed_settings(kernel_settings, setting_token_ids, ranked_places, timed_token_ids, picks_per_shape);
+    for (const KernelSetting& shape_kernel_setting : shape_kernel_settings) model_kernel_settings.push_back(shape_kernel_setting);
   }
-  return random_kernel_settings;
+  return model_kernel_settings;
 }
 
 /// Returns a timed setting's real score, its TFLOP/s compared with the fixed peak: ln(tflops / peak_bf16_tflops). 0 is
@@ -198,8 +221,9 @@ void add_shape_training_setting(ShapeTrainingSet& shape_training_set, const std:
   shape_training_set.set_real_scores(real_scores);
 }
 
-/// Trains the model train_steps_per_round steps, each on a new batch of timed settings, and returns the mean of the
-/// steps' losses. With nothing timed to train on yet, it trains nothing and returns 0.
+/// Trains the model train_steps_per_round steps, each on a new batch of timed settings, and returns what each step
+/// gave, in order. It stops early at train_steps, the training's last step. With nothing timed to train on yet, it
+/// trains nothing and returns no step.
 ///
 ///   cost_model_training   the model, its gradients and AdamW's state; they change
 ///   activations           the batch's buffers; written
@@ -208,14 +232,19 @@ void add_shape_training_setting(ShapeTrainingSet& shape_training_set, const std:
 ///   shape_training_sets   every shape's timed settings that ran
 ///   batch_generator       picks each batch's shapes and settings; it moves on
 ///   first_step_number     the number of this round's first step, counted across the rounds from 1
-float train_cost_model(const CostModelTraining& cost_model_training, const CostModelActivations& activations, const CostModelWorkspace& workspace, const Tensor& real_scores, const std::map<std::vector<int>, ShapeTrainingSet>& shape_training_sets, std::mt19937& batch_generator, int first_step_number) {
-  if (shape_training_sets.empty()) return 0.0f;
+std::vector<TrainStepResult> train_cost_model(const CostModelTraining& cost_model_training, const CostModelActivations& activations, const CostModelWorkspace& workspace, const Tensor& real_scores, const std::map<std::vector<int>, ShapeTrainingSet>& shape_training_sets, std::mt19937& batch_generator, int first_step_number) {
+  std::vector<TrainStepResult> train_step_results;
+  if (shape_training_sets.empty()) return train_step_results;
   const CostModel& cost_model = cost_model_training.get_cost_model();
   const CostModel& gradients = cost_model_training.get_gradients();
   const CostModelAdamW& cost_model_adamw = cost_model_training.get_cost_model_adamw();
   const Tensor& token_ids = activations.get_token_ids();
-  float loss_sum = 0.0f;
   for (int step = 0; step < train_steps_per_round; ++step) {
+    const int step_number = first_step_number + step;
+    if (step_number > train_steps) break;
+    // The step's time counts making its batch too. Reading the loss and the norm back waits for the GPU, so the time
+    // includes the GPU's work.
+    const auto start_time = std::chrono::steady_clock::now();
     const TrainingBatch training_batch = make_training_batch(shape_training_sets, batch_generator);
     const std::vector<int>& batch_token_ids = training_batch.get_token_ids();
     const std::vector<float>& batch_real_scores = training_batch.get_real_scores();
@@ -223,11 +252,58 @@ float train_cost_model(const CostModelTraining& cost_model_training, const CostM
     const float* batch_real_scores_data = batch_real_scores.data();
     token_ids.copy_from_cpu(batch_token_ids_data);
     real_scores.copy_from_cpu(batch_real_scores_data);
-    const int step_number = first_step_number + step;
-    const float loss = run_train_step(cost_model, gradients, cost_model_adamw, activations, workspace, real_scores, batch_settings_per_shape, step_number);
-    loss_sum += loss;
+    const float learning_rate = make_learning_rate(step_number);
+    TrainStepResult train_step_result = run_train_step(cost_model, gradients, cost_model_adamw, activations, workspace, real_scores, batch_settings_per_shape, step_number, learning_rate);
+    const auto end_time = std::chrono::steady_clock::now();
+    const std::chrono::duration<double, std::milli> step_duration = end_time - start_time;
+    const double milliseconds = step_duration.count();
+    train_step_result.set_learning_rate(learning_rate);
+    train_step_result.set_milliseconds(milliseconds);
+    train_step_results.push_back(train_step_result);
   }
-  return loss_sum / static_cast<float>(train_steps_per_round);
+  return train_step_results;
+}
+
+/// Returns a step's learning rate: a straight line up to adamw_learning_rate over the first warmup_steps steps, then
+/// half a cosine down to min_learning_rate at train_steps, the last step.
+///
+///   step_number   which step this is, from 1
+float make_learning_rate(int step_number) {
+  // A small learning rate at first, while AdamW's moments still know little, keeps the first steps from throwing the
+  // model off.
+  if (step_number <= warmup_steps) {
+    const float warmup_share = static_cast<float>(step_number) / static_cast<float>(warmup_steps);
+    return adamw_learning_rate * warmup_share;
+  }
+  // How far the step is from the warmup's end to the last step: 0 there, 1 at the last step.
+  const float decay_steps = static_cast<float>(train_steps - warmup_steps);
+  const float progress = static_cast<float>(step_number - warmup_steps) / decay_steps;
+  const float cosine = 0.5f * (1.0f + std::cos(pi * progress));
+  return min_learning_rate + cosine * (adamw_learning_rate - min_learning_rate);
+}
+
+/// Prints every print_loss_every-th training step on a line of its own: its number, its loss, the gradients' norm
+/// before clipping, the learning rate, how long it took and how many settings a second it trained on.
+///
+///   train_step_results   what each step gave, in order, as train_cost_model gives them
+///   first_step_number    the number of the first of those steps, counted across the rounds from 1
+void print_train_steps(const std::vector<TrainStepResult>& train_step_results, int first_step_number) {
+  const int step_count = static_cast<int>(train_step_results.size());
+  const double batch_settings = static_cast<double>(batch_shapes * batch_settings_per_shape);
+  for (int step = 0; step < step_count; ++step) {
+    const int step_number = first_step_number + step;
+    const bool is_printed = step_number % print_loss_every == 0;
+    if (!is_printed) continue;
+    const TrainStepResult& train_step_result = train_step_results[step];
+    const float loss = train_step_result.get_loss();
+    const float gradient_norm = train_step_result.get_gradient_norm();
+    const float learning_rate = train_step_result.get_learning_rate();
+    const double milliseconds = train_step_result.get_milliseconds();
+    const double settings_per_second = batch_settings * 1000.0 / milliseconds;
+    std::printf("step %6d | loss %.4f | norm %.4f | lr %.2e | %.2f ms | %.0f settings/s\n", step_number, loss, gradient_norm, learning_rate, milliseconds, settings_per_second);
+  }
+  // A pipe holds printed lines until its buffer fills; flushing shows each round's steps as soon as they are made.
+  std::fflush(stdout);
 }
 
 /// Returns a batch of timed settings: batch_shapes shapes picked at random, each with batch_settings_per_shape of its
@@ -303,30 +379,6 @@ std::vector<float> predict_setting_scores(const CostModel& cost_model, const Cos
     }
   }
   return predicted_scores;
-}
-
-/// Prints a round: how many settings are timed so far and the model's loss, then a line for each shape with the
-/// fastest setting timed for it so far.
-///
-///   round                 the round's number, 0 for the random settings
-///   timed_count           how many settings are timed so far, those that failed included
-///   loss                  the mean loss of the round's training steps, as train_cost_model gives it
-///   best_timed_settings   the fastest timed setting of each shape
-void print_round(int round, std::size_t timed_count, float loss, const std::map<std::vector<int>, TimedSetting>& best_timed_settings) {
-  std::printf("round %d: %zu timed, loss %.4f\n", round, timed_count, loss);
-  for (const auto& shape_entry : best_timed_settings) {
-    // The shape is m, n and k, in that order.
-    const std::vector<int>& shape = shape_entry.first;
-    const int m = shape[0];
-    const int n = shape[1];
-    const int k = shape[2];
-    const TimedSetting& best_timed_setting = shape_entry.second;
-    const KernelRunResult& best_kernel_run_result = best_timed_setting.get_kernel_run_result();
-    const double best_milliseconds = best_kernel_run_result.get_milliseconds();
-    const double best_tflops = best_kernel_run_result.get_tflops();
-    const double best_fp8_peak_percent = best_kernel_run_result.get_fp8_peak_percent();
-    std::printf("  %d x %d x %d: best %.4f ms, %.1f TFLOP/s, %.1f%% of the FP8 peak\n", m, n, k, best_milliseconds, best_tflops, best_fp8_peak_percent);
-  }
 }
 
 /// Returns the given settings' places ranked by their predicted scores: the one predicted fastest first.
