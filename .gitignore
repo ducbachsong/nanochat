@@ -17,6 +17,8 @@ logs/
 *.csv
 # ... but each kernel's search: its timings and its GPU's occupancy
 !cuda/tuner/*/*.csv
+# ... except the data sets, which write_data_set writes again in seconds
+cuda/tuner/data-set/
 *.parquet
 *.safetensors
 python/tokenizer/data/tinyshakespeare/
