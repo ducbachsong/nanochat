@@ -116,6 +116,8 @@ constexpr unsigned validation_seed = 5;
 // Every size in data_set_config.json is a multiple of this. A validation size is one too, so the kernels take it the
 // way they take the listed ones.
 constexpr int size_multiple = 64;
+// Training steps between two measures of the model's loss on the validation batch.
+constexpr int validation_every = 100;
 // What the validation settings are, in the error when too few of them run.
 constexpr const char* validation_batch_name = "validation batch";
 // Chinchilla's rule (Hoffmann et al., 2022): a model trains best on about this many tokens for each of its parameters.
@@ -134,22 +136,29 @@ constexpr std::uint64_t input_seed = 0;
 constexpr int warmup_run_count = 3;
 // Runs whose times are kept; the setting's time is their mean.
 constexpr int timed_run_count = 10;
+// A setting whose warmup run takes longer than this is skipped: timed no more and not trained on. A few settings, such
+// as a product on one or two blocks, run hundreds of times slower than the rest; timing each of them every run would
+// take most of the training's time, and they are never the fastest.
+constexpr double max_run_milliseconds = 20.0;
 
 // ---- The tuning ----
 
 // Training steps between two lines of the training log.
 constexpr int print_loss_every = 10;
+// Training steps between two saves of the model's parameters; the model is saved once more when the training ends.
+constexpr int save_model_every = 500;
+// Where the model's parameters are saved: a file named for the kernel, with this ending.
+constexpr const char* default_model_folder = "cuda/tuner/models";
+constexpr const char* model_extension = ".bin";
+// The ending of the file a save writes first; it takes the model file's name only once it is whole.
+constexpr const char* unfinished_extension = ".unfinished";
 
 // ---- The GPU ----
 
 // What an H100 SM's tensor cores do in one clock in FP8 (E4M3), without sparsity: 4 tensor cores, each 1,024
-// multiply-adds, each 2 operations. The peak every timed setting is compared with is this x the SMs x the held clock.
+// multiply-adds, each 2 operations. The peak every timed setting is compared with is this x the SMs x the GPU's top
+// SM clock.
 constexpr double fp8_operations_per_sm_per_clock = 8192.0;
-// The SM clock held while the tuner times, one of the H100's own steps. Left free, an H100 PCIe's clock moves between
-// about 1,065 and 1,620 MHz under its power limit; 900 MHz stays below that, so the GPU can hold it under any load.
-constexpr unsigned held_sm_clock_mhz = 900;
-// How far a reading may be from the held clock before a timing taken at it is dropped.
-constexpr int held_clock_tolerance_mhz = 15;
 
 // ---- The JSON files' keys and words, and the knobs' names ----
 

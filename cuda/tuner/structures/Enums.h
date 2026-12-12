@@ -8,7 +8,7 @@ namespace tuner {
 enum class RunType { compiled, launched };
 
 /// How a setting's run ended, as the dictionary's status names it.
-enum class RunStatus { not_run, ran, compile_failed, launch_failed, off_clock };
+enum class RunStatus { not_run, ran, compile_failed, launch_failed, too_slow };
 
 }  // namespace tuner
 

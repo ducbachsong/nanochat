@@ -14,9 +14,9 @@ namespace tuner {
 /// matrices and its knobs.
 class ProductGeluSlope8bitKernelInput {
  private:
-  std::size_t m_ = 0;  // The output's rows.
-  std::size_t n_ = 0;  // The output's columns.
-  std::size_t k_ = 0;  // The length of each sum.
+  std::size_t m_ = 0;  // The output's rows in this run; the tensors were made at the largest m of any run.
+  std::size_t n_ = 0;  // The output's columns in this run; the tensors were made at the largest n.
+  std::size_t k_ = 0;  // The length of each sum in this run; the tensors were made at the largest k.
   Tensor output_grad_;  // {m, k} bfloat16.
   Tensor weight_;  // {k, n} bfloat16: the layer's weight, {out_features, in_features}.
   Tensor gelu_input_;  // {m, n} bfloat16: the forward's product before its GELU.

@@ -14,9 +14,9 @@ namespace tuner {
 /// its matrices and its knobs.
 class ProductGelu8bitKernelInput {
  private:
-  std::size_t m_ = 0;  // The output's rows.
-  std::size_t n_ = 0;  // The output's columns.
-  std::size_t k_ = 0;  // The length of each sum.
+  std::size_t m_ = 0;  // The output's rows in this run; the tensors were made at the largest m of any run.
+  std::size_t n_ = 0;  // The output's columns in this run; the tensors were made at the largest n.
+  std::size_t k_ = 0;  // The length of each sum in this run; the tensors were made at the largest k.
   Tensor input_;  // {m, k} bfloat16.
   Tensor weight_;  // {n, k} bfloat16.
   Tensor bias_;  // {n} bfloat16.

@@ -12,7 +12,7 @@
     "in_flight":                    {"0": 58, "1": 59, "2": 60, "3": 61},
     "promotion_steps":              {"0": 62, "1": 63, "2": 64, "4": 65, "8": 66, "16": 67, "32": 68},
     "block_rows_per_group":         {"1": 69, "4": 70, "8": 71, "16": 72, "32": 73, "64": 74, "128": 75, "256": 76},
-    "blocks":                       {"0": 77, "128": 78, "256": 79, "512": 80, "1024": 81, "2048": 82, "4096": 83},
+    "blocks":                       {"0": 77, "64": 25, "128": 78, "256": 79, "512": 80, "1024": 81, "2048": 82, "4096": 83},
     "pingpong":                     {"0": 84, "1": 85},
     "staged_rows":                  {"32": 86, "64": 87},
     "staged_row_padding":           {"4": 88, "8": 89, "16": 90},
@@ -20,7 +20,7 @@
     "splits_sum_threads_per_block": {"256": 93}
   },
   "categories": {
-    "status":          {"ran": 94, "compile_failed": 95, "launch_failed": 96, "wrong_result": 97, "off_clock": 118},
+    "status":          {"ran": 94, "compile_failed": 95, "launch_failed": 96, "wrong_result": 97, "too_slow": 114},
     "occupancy_limit": {"registers": 98, "shared_memory": 99, "threads": 100, "blocks": 101},
     "throttle_reason": {"none": 102, "idle": 103, "applications_clocks": 104, "software_power_cap": 105, "hardware_slowdown": 106, "sync_boost": 107, "software_thermal": 108, "hardware_thermal": 109, "hardware_power_brake": 110},
     "roofline_bound":  {"compute": 111, "memory": 112},

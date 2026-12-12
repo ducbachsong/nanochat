@@ -29,9 +29,9 @@ when they are next rewritten.
 - A kernel file that only one other kernel file includes is folded into that file, in a section of its own, and
   deleted (`wgmma_matmul_8bit.cuh` lives inside `linear_8bit.cuh`).
 - Inside `cuda/tuner/`: `structures/` holds the structures (`Error.h` too), `helpers/` the code that serves the rest
-  (`generate_dataset.h`, `sm_clock.h`), `lib/` third-party code (`json.hpp`, nlohmann/json),
-  `data-set/` the data files they write (`qkv.csv`), and `kernel_runs/` each kernel's run file. Data files never sit
-  beside code.
+  (`generate_dataset.h`, `kernel_run_timing.cuh`), `lib/` third-party code (`json.hpp`, nlohmann/json), `data-set/` the
+  data files they write (`qkv.csv`), `models/` the trained models' parameters (`qkv.bin`), and `kernel_runs/` each
+  kernel's run file. Data files never sit beside code.
 - Facts about the kernels live in data, not in code, and in two files. `cuda/tuner/config/kernels_build_config.json`
   holds only each kernel's knobs and each knob's `run_type` (`compiled` or `launched`).
   `cuda/tuner/config/data_set_config.json` holds each knob's `values`: the builder builds every combination of the
@@ -50,18 +50,22 @@ when they are next rewritten.
   combinations of the knobs' values, picked at random, and each training step times the data set's next rows until
   `batch_settings` of them have run, then trains the model one step on them, on a warmup and cosine learning-rate
   schedule. The steps' number follows Chinchilla's rule: the model's parameters x `tokens_per_parameter`, a setting
-  `knob_count + 1` tokens. Every setting is used for one step only. The model picks no settings, and the tuning prints
-  no answer for each shape: it only trains the model and logs its losses.
-- The validation loss is measured once, after the training, at a shape the model never trained on. The data set
-  holds only the sizes `data_set_config.json` lists, so the tuner picks each of m, n and k at random from outside its
-  list: a multiple of `size_multiple` between the list's smallest and largest. A size with one listed value keeps it.
-  No shape is written down for validation, and the data set leaves no listed shape out.
+  `knob_count + 1` tokens. Every setting is used for one step only. The model picks no settings while it trains: the
+  tuning trains the model and logs its losses, and on the validation batch it logs how close to the FP8 peak the setting
+  the model ranks first comes, beside the batch's best and median.
+- The validation batch is timed once, before the training, at a shape the model never trains on, and the model's loss on
+  it is measured every `validation_every` steps and once more at the end. The data set holds only the sizes
+  `data_set_config.json` lists, so the tuner picks each of m, n and k at random from outside its list: a multiple of
+  `size_multiple` between the list's smallest and largest. A size with one listed value keeps it. No shape is written
+  down for validation, and the data set leaves no listed shape out.
 - m, n and k have one token id each in `dictionary.json`, whatever their size. The size goes in normalized,
   (log2(size) - `size_log2_mean`) / `size_log2_spread`, times the knob's learned row of `value_weight`, added to its
   table row (`token_embedding.cuh`). Every shape trains the same two rows, so a size never trained on still lands
   between the sizes beside it. A learned row for each size would leave it random.
-- Every timing is taken with the GPU's SM clock held still (`helpers/sm_clock.h`, through NVML, as on main): left free,
-  the clock moves with power and heat, and a setting's time moves with it. A timing taken off the held clock is dropped.
+- Every timing is taken with the GPU's SM clock left free, as the GPU runs in use: the clock moves with power and heat,
+  and a setting's time moves a little with it; that noise is accepted. Scores compare with the FP8 peak at the GPU's top
+  SM clock. A setting whose warmup run takes longer than `max_run_milliseconds` is skipped, timed no more and not
+  trained on.
 - A knob is never fixed in code: compiled knobs come from the build (`-DKNOB_...`); launched knobs the built program
   reads from the data set's rows, which `data_set_config.json`'s values made, with no command-line arguments.
 - `data_set_config.json` holds each value exactly as the kernel takes it, so no code translates it: `blocks` 2 is two
@@ -168,8 +172,8 @@ when they are next rewritten.
   what they do.
 - GPU memory that calls share and use only while they run is a **workspace** (cuBLAS, CUTLASS, llm.c), not scratch:
   `CostModelWorkspace`.
-- Put the unit in the name when there is one: `peak_milliseconds`, `held_clock_mhz`, `l2_megabytes`.
-- Booleans read as a question: `is_off_clock`, `has_token`, `failed`.
+- Put the unit in the name when there is one: `peak_milliseconds`, `peak_fp8_tflops`, `l2_megabytes`.
+- Booleans read as a question: `is_too_slow`, `has_token`, `failed`.
 - A function's name starts with a verb that says what it does: `make_object_file_name`, not `object_name`; a function
   that works out values and stores them is `set_speed`, not `read_speed`.
 

@@ -39,11 +39,12 @@ A knob is either **compiled** or **launched**, as `kernels_build_config.json` ma
   m, n and k are launched knobs too.
 
 The data set lists the settings in a random order. The tuning program trains the model as many steps as Chinchilla's
-rule gives for its size: 20 tokens for each parameter, each setting 13 tokens, 256 settings a step, which is 3,860
+rule gives for its size: 20 tokens for each parameter, each setting 13 tokens, 256 settings a step, which is 3,853
 steps for today's model. The learning rate warms up and then falls along a cosine. Before each step it times the data
-set's next settings until 256 of them have run, and the step trains on those 256, so every setting is used once. After
-the training, it picks a validation shape whose sizes are not in `data_set_config.json`'s lists, so the model never
-trained on it, times a batch of settings there, and prints the model's loss on them.
+set's next settings until 256 of them have run, and the step trains on those 256, so every setting is used once.
+Before the training, it picks a validation shape whose sizes are not in `data_set_config.json`'s lists, so the model
+never trains on it, and times a batch of settings there; it prints the model's loss on them every 100 steps and at the
+end. It saves the model to `cuda/tuner/models/<kernel>.bin` every 500 steps and at the end.
 
 The model is a small transformer whose products run in 8 bits, like the kernels it tunes. A setting is turned into
 tokens, one for each knob, with no order between them, and a summary token is added after them. m, n and k have one
@@ -77,11 +78,11 @@ path, and a C++17 compiler. Run everything from the repository's root.
    It prints how many copies built and how many failed, and where the program is. Everything goes into
    `cuda/tuner/build/<kernel>/`. Each copy has its object file and a log of what nvcc printed, so you can see why a
    copy failed to build.
-4. Run the tuning program as root, since it holds the GPU's SM clock at 900 MHz while it times (it lets the clock
-   go when it ends). A timing taken more than 15 MHz off that clock is dropped:
+4. Run the tuning program. It times with the GPU's SM clock left free, and compares each setting with the FP8 peak
+   at the GPU's top SM clock:
 
    ```sh
-   sudo ./cuda/tuner/build/qkv/qkv
+   ./cuda/tuner/build/qkv/qkv
    ```
 
 ## License

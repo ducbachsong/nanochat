@@ -17,16 +17,24 @@ template <typename Launch>
 KernelRunResult time_kernel_launch(const Launch& launch);
 
 /// Runs the kernel warmup_run_count times without keeping the time, then timed_run_count times, and returns their mean
-/// milliseconds. The first run that fails is returned as it is.
+/// milliseconds. The first run that fails is returned as it is, and a setting whose warmup run takes longer than
+/// max_run_milliseconds is returned as too slow, with that run's time.
 ///
 ///   kernel_input   what the kernel runs on, with the knobs of the setting to time
 template <typename Input>
 KernelRunResult run_kernel_several_times(const Input& kernel_input) {
   // run_kernel_once takes the run file's own input, so it is found in the run file the program includes.
   for (int run = 0; run < warmup_run_count; ++run) {
-    const KernelRunResult warmup_result = run_kernel_once(kernel_input);
+    KernelRunResult warmup_result = run_kernel_once(kernel_input);
     const bool warmup_ran = warmup_result.has_run();
     if (!warmup_ran) return warmup_result;
+    // The first run may load the kernel's code onto the GPU, so the time is judged from the second run on.
+    const double warmup_milliseconds = warmup_result.get_milliseconds();
+    const bool is_too_slow = run > 0 && warmup_milliseconds > max_run_milliseconds;
+    if (is_too_slow) {
+      warmup_result.set_status(RunStatus::too_slow);
+      return warmup_result;
+    }
   }
 
   double total_milliseconds = 0.0;

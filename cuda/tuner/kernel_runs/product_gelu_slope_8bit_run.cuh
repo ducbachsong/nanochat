@@ -23,9 +23,9 @@
 #include "../config/config.h"
 #include "../../kernels/prod/product_gelu_slope_8bit.cuh"
 #include "../helpers/kernel_run_timing.cuh"
+#include "../helpers/shape_view.cuh"
 #include "../structures/Error.h"
 #include "../structures/KernelRunResult.h"
-#include "../structures/KernelSetting.h"
 #include "../structures/ProductGeluSlope8bitKernelInput.cuh"
 
 namespace tuner {
@@ -48,29 +48,13 @@ inline std::map<std::vector<int>, KernelCopy>& kernel_copies();
 template <int ROW_GROUPS, int COLUMNS, int STAGES, int CLUSTER, int PRODUCER_REGISTERS, int IN_FLIGHT, int PROMOTION_STEPS>
 bool add_kernel_copy();
 
-/// Puts one setting into the kernel's input: its sizes and every knob. The inputs on the GPU are made again only when
-/// the sizes change, since making them takes far longer than a run.
+/// Puts one setting into the kernel's input: its sizes and every knob. The inputs stay as init_kernel_input made them,
+/// at the largest sizes: each run reads only the part its sizes need, so a new shape makes nothing.
 ///
 ///   kernel_input   what the kernel runs on; it changes
 ///   knob_names     the knobs' names, as the settings file's first line gives them
 ///   knob_values    the setting's values, in the same order
 inline void set_kernel_setting(KernelInput& kernel_input, const std::vector<std::string>& knob_names, const std::vector<int>& knob_values) {
-  std::size_t m = 0;
-  std::size_t n = 0;
-  std::size_t k = 0;
-  for (std::size_t knob_index = 0; knob_index < knob_names.size(); ++knob_index) {
-    const std::string& knob_name = knob_names[knob_index];
-    const int knob_value = knob_values[knob_index];
-    if (knob_name == m_knob_name) m = knob_value;
-    if (knob_name == n_knob_name) n = knob_value;
-    if (knob_name == k_knob_name) k = knob_value;
-  }
-  const std::size_t old_m = kernel_input.get_m();
-  const std::size_t old_n = kernel_input.get_n();
-  const std::size_t old_k = kernel_input.get_k();
-  const bool has_same_sizes = m == old_m && n == old_n && k == old_k;
-  if (!has_same_sizes) kernel_input = init_kernel_input(m, n, k);
-
   for (std::size_t knob_index = 0; knob_index < knob_names.size(); ++knob_index) {
     const std::string& knob_name = knob_names[knob_index];
     const int knob_value = knob_values[knob_index];
@@ -78,13 +62,13 @@ inline void set_kernel_setting(KernelInput& kernel_input, const std::vector<std:
   }
 }
 
-/// The init phase: makes the kernel's inputs on the GPU once for these sizes, random output_grad, weight and
-/// gelu_input, rounds output_grad and the weight into their 8-bit copies, the weight turned, and makes the empty
-/// gelu_input_grad the kernel writes into. The knobs are left for each run to set.
+/// The init phase: makes the kernel's inputs on the GPU once, at the largest sizes any run takes: random output_grad,
+/// weight and gelu_input, rounds output_grad and the weight into their 8-bit copies, the weight turned, and makes the
+/// empty gelu_input_grad the kernel writes into. The knobs are left for each run to set.
 ///
-///   m   gelu_input_grad's rows
-///   n   gelu_input_grad's columns, the layer's in_features
-///   k   the length of each sum, the layer's out_features
+///   m   gelu_input_grad's rows; the largest of any run
+///   n   gelu_input_grad's columns, the layer's in_features; the largest of any run
+///   k   the length of each sum, the layer's out_features; the largest of any run
 inline KernelInput init_kernel_input(std::size_t m, std::size_t n, std::size_t k) {
   Tensor::manual_seed(input_seed);
   const Tensor output_grad = Tensor::randn({m, k}, DType::BFloat16);
@@ -107,16 +91,19 @@ inline KernelInput init_kernel_input(std::size_t m, std::size_t n, std::size_t k
   return kernel_input;
 }
 
-/// Sets one of the kernel's knobs by its name. The sizes are left as they are: set_kernel_setting made the inputs for
-/// them.
+/// Sets one of the kernel's knobs by its name, its sizes among them.
 ///
 ///   kernel_input   what the kernel runs on; the knob changes
 ///   knob_name      the knob's name
 ///   knob_value     its value
 inline void set_kernel_knob(KernelInput& kernel_input, const std::string& knob_name, int knob_value) {
-  const bool is_size = KernelSetting::is_shape_knob(knob_name);
-  if (is_size) return;
-  if (knob_name == row_groups_knob_name) {
+  if (knob_name == m_knob_name) {
+    kernel_input.set_m(knob_value);
+  } else if (knob_name == n_knob_name) {
+    kernel_input.set_n(knob_value);
+  } else if (knob_name == k_knob_name) {
+    kernel_input.set_k(knob_value);
+  } else if (knob_name == row_groups_knob_name) {
     kernel_input.set_row_groups(knob_value);
   } else if (knob_name == columns_knob_name) {
     kernel_input.set_columns(knob_value);
@@ -144,9 +131,18 @@ inline void set_kernel_knob(KernelInput& kernel_input, const std::string& knob_n
 ///
 ///   kernel_input   what the kernel runs on; the kernel writes its gelu_input_grad
 inline KernelRunResult run_kernel_once(const KernelInput& kernel_input) {
-  const Tensor& gelu_input_grad = kernel_input.get_gelu_input_grad();
-  const Tensor& gelu_input = kernel_input.get_gelu_input();
-  const Product8bitCopies& copies = kernel_input.get_copies();
+  // The inputs were made at the largest sizes; the run reads only the first values its own sizes need.
+  const std::size_t m = kernel_input.get_m();
+  const std::size_t n = kernel_input.get_n();
+  const std::size_t k = kernel_input.get_k();
+  const Tensor& largest_gelu_input_grad = kernel_input.get_gelu_input_grad();
+  const Shape gelu_input_grad_shape = {m, n};
+  const Tensor gelu_input_grad = make_shape_view(largest_gelu_input_grad, gelu_input_grad_shape);
+  const Tensor& largest_gelu_input = kernel_input.get_gelu_input();
+  const Shape gelu_input_shape = {m, n};
+  const Tensor gelu_input = make_shape_view(largest_gelu_input, gelu_input_shape);
+  const Product8bitCopies& largest_copies = kernel_input.get_copies();
+  const Product8bitCopies copies = make_copies_view(largest_copies, m, n, k);
 
   // The compiled knobs' values, in kernels_build_config.json's order, find the copy built for them.
   const int row_groups = kernel_input.get_row_groups();

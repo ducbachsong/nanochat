@@ -4,11 +4,17 @@
 // Each training step times the data set's next rows, which generate_dataset.h wrote in a random order, until
 // batch_settings of them have run, then trains the model one step on them. Every setting is used for one step only.
 //
-// After the training it picks a validation shape at random, its sizes from outside data_set_config.json's lists, so
-// the model has never trained on it. It times one batch of settings at that shape and prints the model's loss on it.
+// Every save_model_every steps, and once more when the training ends, it saves the model's parameters to
+// cuda/tuner/models/<kernel>.bin: the tensor count, then for each tensor in list_tensors' order its number of
+// dimensions, each dimension's size and its bytes for each value, all as 64-bit numbers, then its values as they are
+// on the GPU.
 //
-// It holds the GPU's SM clock still while it runs (sm_clock.h), so it must run as root, and it drops any timing taken
-// off that clock.
+// Before the training it picks a validation shape at random, its sizes from outside data_set_config.json's lists, so
+// the model has never trained on it. It times one batch of settings at that shape, and prints the model's loss on it
+// every validation_every steps and once more when the training ends.
+//
+// It times with the GPU's SM clock left free, as the GPU runs in use: a setting's time moves a little with the clock,
+// which moves with power and heat, and the model learns through that noise.
 //
 // The build puts the kernel's run file in front of this file (nvcc -include), which gives kernel_name, KernelInput and
 // the functions that time one setting, so this program tunes whichever kernel it is built for.
@@ -46,8 +52,10 @@
 #include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <random>
 #include <set>
@@ -70,7 +78,6 @@
 #include "../kernels/summary_token.cuh"
 #include "../kernels/token_embedding.cuh"
 #include "config/config.h"
-#include "helpers/sm_clock.h"
 #include "structures/AdamW8bitState.cuh"
 #include "structures/CostModel.cuh"
 #include "structures/CostModelActivations.cuh"
@@ -84,10 +91,10 @@
 #include "structures/KernelRunResult.h"
 #include "structures/KernelSetting.h"
 #include "structures/Knob.h"
-#include "structures/SmClock.h"
 #include "structures/Tokenizer.h"
 #include "structures/TrainStepResult.h"
 #include "structures/TrainingBatch.h"
+#include "structures/ValidationResult.h"
 
 namespace tuner {
 
@@ -95,8 +102,13 @@ namespace tuner {
 constexpr float pi = 3.14159265f;
 // The score bias's values: only the first is used, but AdamW steps a tensor 4 values at a time.
 constexpr std::size_t score_bias_size = 4;
-// The CUDA call that reads the GPU's SM count, named in its error.
+// The GPU the tuner runs on.
+constexpr int cuda_device = 0;
+// The CUDA calls that read the GPU's SM count and its top SM clock, named in their errors.
 constexpr const char* cuda_sm_count_name = "cudaDeviceGetAttribute";
+constexpr const char* cuda_clock_rate_name = "cudaDeviceGetAttribute";
+// The CUDA call that copies a tensor's values to the CPU for a save, named in its error.
+constexpr const char* cuda_copy_name = "cudaMemcpy";
 
 double compute_peak_fp8_tflops();
 CostModelTraining make_cost_model_training(std::size_t vocab_size);
@@ -110,9 +122,13 @@ CostModelWorkspace make_cost_model_workspace(std::size_t settings, std::size_t k
 std::size_t count_parameters(const CostModel& cost_model);
 int compute_train_steps(std::size_t parameter_count, std::size_t knob_count);
 void print_training_setup(const std::string& settings_path, std::size_t knob_count, std::size_t vocab_size, std::size_t parameter_count, int train_steps, double peak_fp8_tflops);
-TrainingBatch time_training_batch(KernelInput& kernel_input, const SmClock& sm_clock, const Tokenizer& tokenizer, double peak_fp8_tflops, const std::vector<std::string>& knob_names, std::ifstream& settings_file, std::size_t& off_clock_count);
-KernelRunResult time_setting_on_held_clock(KernelInput& kernel_input, const SmClock& sm_clock, const std::vector<std::string>& knob_names, const KernelSetting& kernel_setting, std::size_t& off_clock_count);
+std::vector<int> make_largest_shape(const KernelBuildConfig& kernel_build_config);
+std::vector<int> make_validation_shape(const KernelBuildConfig& kernel_build_config, std::mt19937& validation_generator);
+int pick_unlisted_size(const std::vector<int>& listed_sizes, std::mt19937& validation_generator);
+TrainingBatch time_validation_settings(KernelInput& kernel_input, const Tokenizer& tokenizer, double peak_fp8_tflops, const std::vector<std::string>& knob_names, const std::string& settings_path, const std::vector<int>& validation_shape);
 float real_score(double tflops, double peak_fp8_tflops);
+std::string make_model_path();
+TrainingBatch time_training_batch(KernelInput& kernel_input, const Tokenizer& tokenizer, double peak_fp8_tflops, const std::vector<std::string>& knob_names, std::ifstream& settings_file);
 TrainStepResult train_cost_model_step(const CostModelTraining& cost_model_training, const CostModelActivations& activations, const CostModelWorkspace& workspace, const Tensor& real_scores, const TrainingBatch& training_batch, int step_number, int train_steps);
 void copy_training_batch(const CostModelActivations& activations, const Tensor& real_scores, const TrainingBatch& training_batch);
 float make_learning_rate(int step_number, int train_steps);
@@ -124,24 +140,21 @@ void run_backward(const CostModel& gradients, const CostModel& cost_model, const
 void run_block_backward(const Tensor& input_grad, const CostModelBlock& block_gradients, const Tensor& output_grad, const Tensor& input, const CostModelBlock& block, const CostModelBlockActivations& block_activations, const CostModelWorkspace& workspace);
 void run_adamw_step(const CostModelAdamW& cost_model_adamw, int step_number, float learning_rate);
 void print_train_step(const TrainStepResult& train_step_result, int step_number);
-std::vector<int> make_validation_shape(const KernelBuildConfig& kernel_build_config, std::mt19937& validation_generator);
-int pick_unlisted_size(const std::vector<int>& listed_sizes, std::mt19937& validation_generator);
-TrainingBatch time_validation_settings(KernelInput& kernel_input, const SmClock& sm_clock, const Tokenizer& tokenizer, double peak_fp8_tflops, const std::vector<std::string>& knob_names, const std::string& settings_path, const std::vector<int>& validation_shape, std::size_t& off_clock_count);
 float measure_validation_loss(const CostModel& cost_model, const CostModelActivations& activations, const CostModelWorkspace& workspace, const Tensor& real_scores, const TrainingBatch& validation_training_batch);
 float run_validation_step(const CostModel& cost_model, const CostModelActivations& activations, const CostModelWorkspace& workspace, const Tensor& real_scores);
-void print_validation_loss(const std::vector<int>& validation_shape, float validation_loss);
-void print_off_clock_count(std::size_t off_clock_count);
+ValidationResult make_validation_result(const CostModelActivations& activations, const TrainingBatch& validation_training_batch, float validation_loss);
+float convert_score_to_peak_percent(float score);
+void print_validation_loss(const std::vector<int>& validation_shape, const ValidationResult& validation_result, int step_number);
+void save_cost_model(const CostModel& cost_model, const std::string& model_path);
+void write_number(std::ofstream& model_file, std::uint64_t number);
+void write_tensor(std::ofstream& model_file, const Tensor& tensor);
+void print_saved_model(const std::string& model_path, int step_number);
 
 }  // namespace tuner
 
 int main() {
   using namespace tuner;
-  // Made before the try, so the catch can let the clock go too.
-  SmClock sm_clock;
   try {
-    sm_clock = open_sm_clock();
-    lock_sm_clock(sm_clock, held_sm_clock_mhz);
-
     const std::string data_set_folder = default_data_set_folder;
     const std::string settings_path = data_set_folder + "/" + kernel_name + kernel_settings_extension;
 
@@ -149,7 +162,7 @@ int main() {
     const std::vector<std::string> knob_names = KernelSetting::get_all_knob_names(settings_path);
     const std::size_t knob_count = knob_names.size();
     const std::size_t vocab_size = tokenizer.get_vocab_size();
-    // Every timed setting is compared with the tensor cores' peak at the held clock, not at the GPU's own top clock.
+    // Every timed setting is compared with the tensor cores' peak at the GPU's top SM clock.
     const double peak_fp8_tflops = compute_peak_fp8_tflops();
 
     // The model, and the buffers of one batch, made once: every training step uses them.
@@ -162,35 +175,53 @@ int main() {
     const int train_steps = compute_train_steps(parameter_count, knob_count);
     print_training_setup(settings_path, knob_count, vocab_size, parameter_count, train_steps, peak_fp8_tflops);
 
-    KernelInput kernel_input;
+    // The kernel's inputs, made once at the largest shape any run takes; each run reads only the part its shape needs.
+    const KernelBuildConfig kernel_build_config = KernelBuildConfig::read_kernel_build_config(kernel_name);
+    const std::vector<int> largest_shape = make_largest_shape(kernel_build_config);
+    const std::size_t largest_m = static_cast<std::size_t>(largest_shape[0]);
+    const std::size_t largest_n = static_cast<std::size_t>(largest_shape[1]);
+    const std::size_t largest_k = static_cast<std::size_t>(largest_shape[2]);
+    KernelInput kernel_input = init_kernel_input(largest_m, largest_n, largest_k);
 
-    // How many timings were dropped because the SM clock was off the held one while they ran.
-    std::size_t off_clock_count = 0;
+    // The validation batch, timed once before the training at a shape the model never trains on. The model's loss on
+    // it is measured every validation_every steps and once more at the end, which costs no new timing.
+    std::mt19937 validation_generator(validation_seed);
+    const std::vector<int> validation_shape = make_validation_shape(kernel_build_config, validation_generator);
+    const TrainingBatch validation_training_batch = time_validation_settings(kernel_input, tokenizer, peak_fp8_tflops, knob_names, settings_path, validation_shape);
 
     // Each step trains on settings of its own: the data set's next rows, which generate_dataset.h made random. AdamW
     // counts its steps from 1: its first step divides by 1 - beta^step, which is 0 at step 0.
     std::ifstream settings_file = KernelSetting::open_settings_file(settings_path);
+    const std::string model_path = make_model_path();
+    int trained_steps = 0;
     for (int step_number = 1; step_number <= train_steps; ++step_number) {
-      const TrainingBatch training_batch = time_training_batch(kernel_input, sm_clock, tokenizer, peak_fp8_tflops, knob_names, settings_file, off_clock_count);
+      const TrainingBatch training_batch = time_training_batch(kernel_input, tokenizer, peak_fp8_tflops, knob_names, settings_file);
       // A batch short of batch_settings means the data set ran out: every setting in it is timed.
       const std::vector<float>& batch_real_scores = training_batch.get_real_scores();
       const bool is_batch_full = batch_real_scores.size() == batch_settings;
       if (!is_batch_full) break;
       const TrainStepResult train_step_result = train_cost_model_step(cost_model_training, activations, workspace, real_scores, training_batch, step_number, train_steps);
       print_train_step(train_step_result, step_number);
+      trained_steps = step_number;
+      const bool is_validation_step = step_number % validation_every == 0;
+      if (is_validation_step) {
+        const float validation_loss = measure_validation_loss(cost_model, activations, workspace, real_scores, validation_training_batch);
+        const ValidationResult validation_result = make_validation_result(activations, validation_training_batch, validation_loss);
+        print_validation_loss(validation_shape, validation_result, step_number);
+      }
+      const bool is_save_step = step_number % save_model_every == 0;
+      if (is_save_step) {
+        save_cost_model(cost_model, model_path);
+        print_saved_model(model_path, step_number);
+      }
     }
-
-    // The validation loss, once, at a shape the model has never trained on.
-    const KernelBuildConfig kernel_build_config = KernelBuildConfig::read_kernel_build_config(kernel_name);
-    std::mt19937 validation_generator(validation_seed);
-    const std::vector<int> validation_shape = make_validation_shape(kernel_build_config, validation_generator);
-    const TrainingBatch validation_training_batch = time_validation_settings(kernel_input, sm_clock, tokenizer, peak_fp8_tflops, knob_names, settings_path, validation_shape, off_clock_count);
-    const float validation_loss = measure_validation_loss(cost_model, activations, workspace, real_scores, validation_training_batch);
-    print_validation_loss(validation_shape, validation_loss);
-    print_off_clock_count(off_clock_count);
-    reset_sm_clock(sm_clock);
+    // The last steps since the last save and the last validation, or every step when the data set ran out early.
+    save_cost_model(cost_model, model_path);
+    print_saved_model(model_path, trained_steps);
+    const float final_validation_loss = measure_validation_loss(cost_model, activations, workspace, real_scores, validation_training_batch);
+    const ValidationResult final_validation_result = make_validation_result(activations, validation_training_batch, final_validation_loss);
+    print_validation_loss(validation_shape, final_validation_result, trained_steps);
   } catch (const std::exception& error) {
-    reset_sm_clock(sm_clock);
     const char* message = error.what();
     const Error tuner_error(message);
     tuner_error.print();
@@ -201,8 +232,8 @@ int main() {
 
 namespace tuner {
 
-/// Returns the tensor cores' FP8 peak at the held SM clock, in TFLOP/s: the SMs x fp8_operations_per_sm_per_clock x
-/// held_sm_clock_mhz.
+/// Returns the tensor cores' FP8 peak at the GPU's top SM clock, in TFLOP/s: the SMs x fp8_operations_per_sm_per_clock
+/// x the top clock.
 double compute_peak_fp8_tflops() {
   int sm_count = 0;
   const cudaError_t sm_count_result = cudaDeviceGetAttribute(&sm_count, cudaDevAttrMultiProcessorCount, cuda_device);
@@ -210,7 +241,13 @@ double compute_peak_fp8_tflops() {
     const char* error_text = cudaGetErrorString(sm_count_result);
     throw Error(error_message::cuda_failed, cuda_sm_count_name, error_text);
   }
-  const double clocks_per_second = static_cast<double>(held_sm_clock_mhz) * 1e6;
+  int clock_khz = 0;
+  const cudaError_t clock_result = cudaDeviceGetAttribute(&clock_khz, cudaDevAttrClockRate, cuda_device);
+  if (clock_result != cudaSuccess) {
+    const char* error_text = cudaGetErrorString(clock_result);
+    throw Error(error_message::cuda_failed, cuda_clock_rate_name, error_text);
+  }
+  const double clocks_per_second = static_cast<double>(clock_khz) * 1e3;
   const double operations_per_second = static_cast<double>(sm_count) * fp8_operations_per_sm_per_clock * clocks_per_second;
   return operations_per_second / 1e12;
 }
@@ -564,7 +601,6 @@ CostModelWorkspace make_cost_model_workspace(std::size_t settings, std::size_t k
   return workspace;
 }
 
-
 /// Returns how many parameters the model has: the values in all its tensors.
 ///
 ///   cost_model   the model's parameters
@@ -598,7 +634,7 @@ int compute_train_steps(std::size_t parameter_count, std::size_t knob_count) {
 ///   vocab_size        how many token ids there are, 0 included
 ///   parameter_count   how many parameters the model has, as count_parameters gives it
 ///   train_steps       the training's steps, as compute_train_steps gives them
-///   peak_fp8_tflops   the tensor cores' FP8 peak at the held clock, as compute_peak_fp8_tflops gives it
+///   peak_fp8_tflops   the tensor cores' FP8 peak at the top SM clock, as compute_peak_fp8_tflops gives it
 void print_training_setup(const std::string& settings_path, std::size_t knob_count, std::size_t vocab_size, std::size_t parameter_count, int train_steps, double peak_fp8_tflops) {
   const std::size_t training_settings = static_cast<std::size_t>(train_steps) * batch_settings;
   const std::size_t tokens_per_setting = knob_count + 1;
@@ -608,23 +644,159 @@ void print_training_setup(const std::string& settings_path, std::size_t knob_cou
   std::printf("lr       peak %.2e | min %.2e | %d warmup steps, then a cosine to step %d\n", adamw_learning_rate, min_learning_rate, warmup_steps, train_steps);
   std::printf("adamw    beta1 %.3f | beta2 %.3f | eps %.0e | weight decay %.3f | gradient norm clipped at %.2f\n", adamw_beta1, adamw_beta2, adamw_eps, adamw_weight_decay, max_gradient_norm);
   std::printf("timing   %d warmup runs, then %d timed runs a setting | a step's loss printed every %d steps\n", warmup_run_count, timed_run_count, print_loss_every);
-  std::printf("gpu      SM clock held at %u MHz, within %d MHz | FP8 peak %.1f TFLOP/s\n", held_sm_clock_mhz, held_clock_tolerance_mhz, peak_fp8_tflops);
+  std::printf("gpu      SM clock free | FP8 peak %.1f TFLOP/s at the top SM clock\n", peak_fp8_tflops);
   std::printf("init     model seed %u | validation seed %u | init std %.3f | sizes as (log2 - %.1f) / %.1f\n", cost_model_seed, validation_seed, init_std, size_log2_mean, size_log2_spread);
   // The timing that follows takes long; flushing shows these lines before it starts.
   std::fflush(stdout);
+}
+
+/// Returns the largest shape any run takes, its m, n and k in that order: each size knob's largest value in
+/// data_set_config.json. The validation shape's sizes lie between each list's smallest and largest, so it fits too.
+///
+///   kernel_build_config   the kernel, for its size knobs' lists of values
+std::vector<int> make_largest_shape(const KernelBuildConfig& kernel_build_config) {
+  int m = 0;
+  int n = 0;
+  int k = 0;
+  const std::vector<Knob>& knobs = kernel_build_config.get_knobs();
+  for (const Knob& knob : knobs) {
+    const std::string& knob_name = knob.get_name();
+    const bool is_size = KernelSetting::is_shape_knob(knob_name);
+    if (!is_size) continue;
+    const std::vector<int>& listed_sizes = knob.get_values();
+    const auto largest_place = std::max_element(listed_sizes.begin(), listed_sizes.end());
+    const int largest_size = *largest_place;
+    if (knob_name == m_knob_name) m = largest_size;
+    if (knob_name == n_knob_name) n = largest_size;
+    if (knob_name == k_knob_name) k = largest_size;
+  }
+  const std::vector<int> largest_shape = {m, n, k};
+  return largest_shape;
+}
+
+/// Returns a shape the model has never trained on, its m, n and k in that order. Each size is picked at random from
+/// outside its knob's list in data_set_config.json, between the list's smallest and largest; a knob with one value
+/// keeps it.
+///
+///   kernel_build_config    the kernel, for its size knobs' lists of values
+///   validation_generator   picks the sizes; it moves on
+std::vector<int> make_validation_shape(const KernelBuildConfig& kernel_build_config, std::mt19937& validation_generator) {
+  int m = 0;
+  int n = 0;
+  int k = 0;
+  const std::vector<Knob>& knobs = kernel_build_config.get_knobs();
+  for (const Knob& knob : knobs) {
+    const std::string& knob_name = knob.get_name();
+    const bool is_size = KernelSetting::is_shape_knob(knob_name);
+    if (!is_size) continue;
+    const std::vector<int>& listed_sizes = knob.get_values();
+    const int size = pick_unlisted_size(listed_sizes, validation_generator);
+    if (knob_name == m_knob_name) m = size;
+    if (knob_name == n_knob_name) n = size;
+    if (knob_name == k_knob_name) k = size;
+  }
+  const std::vector<int> validation_shape = {m, n, k};
+  return validation_shape;
+}
+
+/// Returns a size picked at random from the multiples of size_multiple between the listed sizes' smallest and largest
+/// that are not listed. With none, there is one listed size, and it is returned: the other sizes make the shape new.
+///
+///   listed_sizes           the knob's sizes in data_set_config.json
+///   validation_generator   picks the size; it moves on
+int pick_unlisted_size(const std::vector<int>& listed_sizes, std::mt19937& validation_generator) {
+  const auto smallest_place = std::min_element(listed_sizes.begin(), listed_sizes.end());
+  const auto largest_place = std::max_element(listed_sizes.begin(), listed_sizes.end());
+  const int smallest_size = *smallest_place;
+  const int largest_size = *largest_place;
+  std::vector<int> unlisted_sizes;
+  for (int size = smallest_size; size <= largest_size; size += size_multiple) {
+    const auto listed_place = std::find(listed_sizes.begin(), listed_sizes.end(), size);
+    const bool is_listed = listed_place != listed_sizes.end();
+    if (!is_listed) unlisted_sizes.push_back(size);
+  }
+  if (unlisted_sizes.empty()) return smallest_size;
+  const std::size_t unlisted_count = unlisted_sizes.size();
+  std::uniform_int_distribution<std::size_t> size_distribution(0, unlisted_count - 1);
+  const std::size_t size_index = size_distribution(validation_generator);
+  return unlisted_sizes[size_index];
+}
+
+/// Times settings at the validation shape until batch_settings of them have run, and returns them as one batch: their
+/// token ids, token values and real scores. Each is a data set setting in the file's order moved to the validation
+/// shape, its other knobs kept, and none is timed twice. The file is read batch_settings rows at a time.
+///
+///   kernel_input       what the kernel runs on; it changes
+///   tokenizer          dictionary.json's tokenizer
+///   peak_fp8_tflops    the tensor cores' FP8 peak at the top SM clock, as compute_peak_fp8_tflops gives it
+///   knob_names         the knobs' names, in the order the settings give their values
+///   settings_path      the data set's settings file
+///   validation_shape   the validation shape's m, n and k, in that order
+TrainingBatch time_validation_settings(KernelInput& kernel_input, const Tokenizer& tokenizer, double peak_fp8_tflops, const std::vector<std::string>& knob_names, const std::string& settings_path, const std::vector<int>& validation_shape) {
+  // Two data set settings of different shapes but the same other knobs become the same setting at the validation shape.
+  std::set<std::vector<int>> timed_knob_values;
+  std::vector<int> token_ids;
+  std::vector<float> token_values;
+  std::vector<float> real_scores;
+  std::ifstream settings_file = KernelSetting::open_settings_file(settings_path);
+  std::vector<KernelSetting> next_kernel_settings = KernelSetting::take_next_settings(settings_file, batch_settings);
+  while (!next_kernel_settings.empty() && real_scores.size() < batch_settings) {
+    for (const KernelSetting& kernel_setting : next_kernel_settings) {
+      const std::size_t validation_count = real_scores.size();
+      if (validation_count == batch_settings) break;
+      const KernelSetting validation_kernel_setting = kernel_setting.make_setting_at_shape(knob_names, validation_shape);
+      const std::vector<int>& knob_values = validation_kernel_setting.get_knob_values();
+      const bool is_timed = timed_knob_values.count(knob_values) > 0;
+      if (is_timed) continue;
+      timed_knob_values.insert(knob_values);
+
+      const KernelRunResult kernel_run_result = KernelRunResult::time_kernel_setting(kernel_input, knob_names, validation_kernel_setting);
+      const bool ran = kernel_run_result.has_run();
+      if (!ran) continue;
+      const double tflops = kernel_run_result.get_tflops();
+      const float score = real_score(tflops, peak_fp8_tflops);
+      const std::vector<int> setting_token_ids = tokenizer.convert_setting_to_token_ids(knob_names, knob_values);
+      const std::vector<float> setting_token_values = tokenizer.convert_setting_to_token_values(knob_names, knob_values);
+      for (const int token_id : setting_token_ids) token_ids.push_back(token_id);
+      for (const float token_value : setting_token_values) token_values.push_back(token_value);
+      real_scores.push_back(score);
+    }
+    next_kernel_settings = KernelSetting::take_next_settings(settings_file, batch_settings);
+  }
+  const std::size_t validation_count = real_scores.size();
+  if (validation_count < batch_settings) throw Error(error_message::wrong_count, validation_batch_name, batch_settings, validation_count);
+
+  TrainingBatch validation_training_batch;
+  validation_training_batch.set_token_ids(token_ids);
+  validation_training_batch.set_token_values(token_values);
+  validation_training_batch.set_real_scores(real_scores);
+  return validation_training_batch;
+}
+
+/// Returns a timed setting's real score, its TFLOP/s compared with the peak: ln(tflops / peak_fp8_tflops). 0 is the
+/// peak itself, and each 1 below it is e times slower.
+///
+///   tflops            the setting's TFLOP/s, as KernelRunResult's get_tflops gives it
+///   peak_fp8_tflops   the tensor cores' FP8 peak at the top SM clock, as compute_peak_fp8_tflops gives it
+float real_score(double tflops, double peak_fp8_tflops) {
+  return static_cast<float>(std::log(tflops / peak_fp8_tflops));
+}
+
+/// Returns the path the model's parameters are saved to: default_model_folder, the kernel's name and model_extension.
+std::string make_model_path() {
+  const std::string model_folder = default_model_folder;
+  return model_folder + "/" + kernel_name + model_extension;
 }
 
 /// Times the data set's next settings until batch_settings of them have run, and returns them as one batch: their
 /// token ids, token values and real scores. A batch with fewer means the data set ran out.
 ///
 ///   kernel_input      what the kernel runs on; it changes
-///   sm_clock          NVML's functions and the GPU, to check the clock around each timing
 ///   tokenizer         dictionary.json's tokenizer
-///   peak_fp8_tflops   the tensor cores' FP8 peak at the held clock, as compute_peak_fp8_tflops gives it
+///   peak_fp8_tflops   the tensor cores' FP8 peak at the top SM clock, as compute_peak_fp8_tflops gives it
 ///   knob_names        the knobs' names, in the order the settings give their values
 ///   settings_file     the data set's settings file, as open_settings_file opens it; it moves past the rows read
-///   off_clock_count   how many timings were dropped so far; it grows with each one dropped here
-TrainingBatch time_training_batch(KernelInput& kernel_input, const SmClock& sm_clock, const Tokenizer& tokenizer, double peak_fp8_tflops, const std::vector<std::string>& knob_names, std::ifstream& settings_file, std::size_t& off_clock_count) {
+TrainingBatch time_training_batch(KernelInput& kernel_input, const Tokenizer& tokenizer, double peak_fp8_tflops, const std::vector<std::string>& knob_names, std::ifstream& settings_file) {
   std::vector<int> token_ids;
   std::vector<float> token_values;
   std::vector<float> real_scores;
@@ -632,7 +804,7 @@ TrainingBatch time_training_batch(KernelInput& kernel_input, const SmClock& sm_c
   std::vector<KernelSetting> next_kernel_settings = KernelSetting::take_next_settings(settings_file, batch_settings);
   while (!next_kernel_settings.empty()) {
     for (const KernelSetting& kernel_setting : next_kernel_settings) {
-      const KernelRunResult kernel_run_result = time_setting_on_held_clock(kernel_input, sm_clock, knob_names, kernel_setting, off_clock_count);
+      const KernelRunResult kernel_run_result = KernelRunResult::time_kernel_setting(kernel_input, knob_names, kernel_setting);
       const bool ran = kernel_run_result.has_run();
       if (!ran) continue;
       const double tflops = kernel_run_result.get_tflops();
@@ -654,37 +826,6 @@ TrainingBatch time_training_batch(KernelInput& kernel_input, const SmClock& sm_c
   training_batch.set_real_scores(real_scores);
   return training_batch;
 }
-
-/// Times one setting and returns how it ran. A timing taken while the SM clock was off the held one does not compare
-/// with the others, so it comes back as off_clock, which no caller trains on or keeps, and it is counted.
-///
-///   kernel_input      what the kernel runs on; it changes
-///   sm_clock          NVML's functions and the GPU, to read the clock before and after the timing
-///   knob_names        the knobs' names, in the order the setting gives their values
-///   kernel_setting    the setting to time
-///   off_clock_count   how many timings were dropped so far; one more when this one is
-KernelRunResult time_setting_on_held_clock(KernelInput& kernel_input, const SmClock& sm_clock, const std::vector<std::string>& knob_names, const KernelSetting& kernel_setting, std::size_t& off_clock_count) {
-  const unsigned start_clock_mhz = read_sm_clock_mhz(sm_clock);
-  KernelRunResult kernel_run_result = KernelRunResult::time_kernel_setting(kernel_input, knob_names, kernel_setting);
-  const unsigned end_clock_mhz = read_sm_clock_mhz(sm_clock);
-  const bool is_start_held = is_sm_clock_held(start_clock_mhz);
-  const bool is_end_held = is_sm_clock_held(end_clock_mhz);
-  if (!is_start_held || !is_end_held) {
-    kernel_run_result.set_status(RunStatus::off_clock);
-    ++off_clock_count;
-  }
-  return kernel_run_result;
-}
-
-/// Returns a timed setting's real score, its TFLOP/s compared with the peak: ln(tflops / peak_fp8_tflops). 0 is the
-/// peak itself, and each 1 below it is e times slower.
-///
-///   tflops            the setting's TFLOP/s, as KernelRunResult's get_tflops gives it
-///   peak_fp8_tflops   the tensor cores' FP8 peak at the held clock, as compute_peak_fp8_tflops gives it
-float real_score(double tflops, double peak_fp8_tflops) {
-  return static_cast<float>(std::log(tflops / peak_fp8_tflops));
-}
-
 
 /// Trains the model one step on a batch and returns what the step gave, its learning rate and its time included.
 ///
@@ -1128,111 +1269,9 @@ void print_train_step(const TrainStepResult& train_step_result, int step_number)
   const double milliseconds = train_step_result.get_milliseconds();
   const double settings = static_cast<double>(batch_settings);
   const double settings_per_second = settings * 1000.0 / milliseconds;
-  std::printf("step %6d | loss %.4f | norm %.4f | lr %.2e | %.2f ms | %.0f settings/s
-", step_number, loss, gradient_norm, learning_rate, milliseconds, settings_per_second);
+  std::printf("step %6d | loss %.4f | norm %.4f | lr %.2e | %.2f ms | %.0f settings/s\n", step_number, loss, gradient_norm, learning_rate, milliseconds, settings_per_second);
   // A pipe holds printed lines until its buffer fills; flushing shows each step as soon as it is trained.
   std::fflush(stdout);
-}
-
-/// Returns a shape the model has never trained on, its m, n and k in that order. Each size is picked at random from
-/// outside its knob's list in data_set_config.json, between the list's smallest and largest; a knob with one value
-/// keeps it.
-///
-///   kernel_build_config    the kernel, for its size knobs' lists of values
-///   validation_generator   picks the sizes; it moves on
-std::vector<int> make_validation_shape(const KernelBuildConfig& kernel_build_config, std::mt19937& validation_generator) {
-  int m = 0;
-  int n = 0;
-  int k = 0;
-  const std::vector<Knob>& knobs = kernel_build_config.get_knobs();
-  for (const Knob& knob : knobs) {
-    const std::string& knob_name = knob.get_name();
-    const bool is_size = KernelSetting::is_shape_knob(knob_name);
-    if (!is_size) continue;
-    const std::vector<int>& listed_sizes = knob.get_values();
-    const int size = pick_unlisted_size(listed_sizes, validation_generator);
-    if (knob_name == m_knob_name) m = size;
-    if (knob_name == n_knob_name) n = size;
-    if (knob_name == k_knob_name) k = size;
-  }
-  const std::vector<int> validation_shape = {m, n, k};
-  return validation_shape;
-}
-
-/// Returns a size picked at random from the multiples of size_multiple between the listed sizes' smallest and largest
-/// that are not listed. With none, there is one listed size, and it is returned: the other sizes make the shape new.
-///
-///   listed_sizes           the knob's sizes in data_set_config.json
-///   validation_generator   picks the size; it moves on
-int pick_unlisted_size(const std::vector<int>& listed_sizes, std::mt19937& validation_generator) {
-  const auto smallest_place = std::min_element(listed_sizes.begin(), listed_sizes.end());
-  const auto largest_place = std::max_element(listed_sizes.begin(), listed_sizes.end());
-  const int smallest_size = *smallest_place;
-  const int largest_size = *largest_place;
-  std::vector<int> unlisted_sizes;
-  for (int size = smallest_size; size <= largest_size; size += size_multiple) {
-    const auto listed_place = std::find(listed_sizes.begin(), listed_sizes.end(), size);
-    const bool is_listed = listed_place != listed_sizes.end();
-    if (!is_listed) unlisted_sizes.push_back(size);
-  }
-  if (unlisted_sizes.empty()) return smallest_size;
-  const std::size_t unlisted_count = unlisted_sizes.size();
-  std::uniform_int_distribution<std::size_t> size_distribution(0, unlisted_count - 1);
-  const std::size_t size_index = size_distribution(validation_generator);
-  return unlisted_sizes[size_index];
-}
-
-/// Times settings at the validation shape until batch_settings of them have run, and returns them as one batch: their
-/// token ids, token values and real scores. Each is a data set setting in the file's order moved to the validation
-/// shape, its other knobs kept, and none is timed twice. The file is read batch_settings rows at a time.
-///
-///   kernel_input       what the kernel runs on; it changes
-///   sm_clock           NVML's functions and the GPU, to check the clock around each timing
-///   tokenizer          dictionary.json's tokenizer
-///   peak_fp8_tflops    the tensor cores' FP8 peak at the held clock, as compute_peak_fp8_tflops gives it
-///   knob_names         the knobs' names, in the order the settings give their values
-///   settings_path      the data set's settings file
-///   validation_shape   the validation shape's m, n and k, in that order
-///   off_clock_count    how many timings were dropped so far; it grows with each one dropped here
-TrainingBatch time_validation_settings(KernelInput& kernel_input, const SmClock& sm_clock, const Tokenizer& tokenizer, double peak_fp8_tflops, const std::vector<std::string>& knob_names, const std::string& settings_path, const std::vector<int>& validation_shape, std::size_t& off_clock_count) {
-  // Two data set settings of different shapes but the same other knobs become the same setting at the validation shape.
-  std::set<std::vector<int>> timed_knob_values;
-  std::vector<int> token_ids;
-  std::vector<float> token_values;
-  std::vector<float> real_scores;
-  std::ifstream settings_file = KernelSetting::open_settings_file(settings_path);
-  std::vector<KernelSetting> next_kernel_settings = KernelSetting::take_next_settings(settings_file, batch_settings);
-  while (!next_kernel_settings.empty() && real_scores.size() < batch_settings) {
-    for (const KernelSetting& kernel_setting : next_kernel_settings) {
-      const std::size_t validation_count = real_scores.size();
-      if (validation_count == batch_settings) break;
-      const KernelSetting validation_kernel_setting = kernel_setting.make_setting_at_shape(knob_names, validation_shape);
-      const std::vector<int>& knob_values = validation_kernel_setting.get_knob_values();
-      const bool is_timed = timed_knob_values.count(knob_values) > 0;
-      if (is_timed) continue;
-      timed_knob_values.insert(knob_values);
-
-      const KernelRunResult kernel_run_result = time_setting_on_held_clock(kernel_input, sm_clock, knob_names, validation_kernel_setting, off_clock_count);
-      const bool ran = kernel_run_result.has_run();
-      if (!ran) continue;
-      const double tflops = kernel_run_result.get_tflops();
-      const float score = real_score(tflops, peak_fp8_tflops);
-      const std::vector<int> setting_token_ids = tokenizer.convert_setting_to_token_ids(knob_names, knob_values);
-      const std::vector<float> setting_token_values = tokenizer.convert_setting_to_token_values(knob_names, knob_values);
-      for (const int token_id : setting_token_ids) token_ids.push_back(token_id);
-      for (const float token_value : setting_token_values) token_values.push_back(token_value);
-      real_scores.push_back(score);
-    }
-    next_kernel_settings = KernelSetting::take_next_settings(settings_file, batch_settings);
-  }
-  const std::size_t validation_count = real_scores.size();
-  if (validation_count < batch_settings) throw Error(error_message::wrong_count, validation_batch_name, batch_settings, validation_count);
-
-  TrainingBatch validation_training_batch;
-  validation_training_batch.set_token_ids(token_ids);
-  validation_training_batch.set_token_values(token_values);
-  validation_training_batch.set_real_scores(real_scores);
-  return validation_training_batch;
 }
 
 /// Returns the model's loss on the validation batch, without training on it.
@@ -1258,24 +1297,125 @@ float run_validation_step(const CostModel& cost_model, const CostModelActivation
   return run_loss(activations, real_scores, workspace);
 }
 
-/// Prints the validation loss on a line of its own, after the shape it was measured at.
+/// Returns what a measure on the validation batch gives: the loss, and the percent of the FP8 peak reached by the
+/// setting the model ranks first, by the batch's fastest setting and by its median setting.
 ///
-///   validation_shape   the validation shape's m, n and k, in that order
-///   validation_loss    the model's loss on the validation batch
-void print_validation_loss(const std::vector<int>& validation_shape, float validation_loss) {
-  std::printf("validation m %d n %d k %d | val loss %.4f\n", validation_shape[0], validation_shape[1], validation_shape[2], validation_loss);
+///   activations                 its scores hold the model's predictions for the validation batch, in its order
+///   validation_training_batch   the validation batch, with its real scores
+///   validation_loss             the model's loss on it, as measure_validation_loss gives it
+ValidationResult make_validation_result(const CostModelActivations& activations, const TrainingBatch& validation_training_batch, float validation_loss) {
+  const Tensor& scores = activations.get_scores();
+  const std::vector<float> predicted_scores = scores.tolist<float>();
+  const std::vector<float>& batch_real_scores = validation_training_batch.get_real_scores();
+  // The model's pick is the setting it predicts fastest; what counts is how fast that setting really runs.
+  const auto picked_place = std::max_element(predicted_scores.begin(), predicted_scores.end());
+  const std::size_t picked_index = static_cast<std::size_t>(picked_place - predicted_scores.begin());
+  const float picked_real_score = batch_real_scores[picked_index];
+  std::vector<float> sorted_real_scores = batch_real_scores;
+  std::sort(sorted_real_scores.begin(), sorted_real_scores.end());
+  const std::size_t setting_count = sorted_real_scores.size();
+  const float best_real_score = sorted_real_scores[setting_count - 1];
+  const float median_real_score = sorted_real_scores[setting_count / 2];
+
+  const float picked_peak_percent = convert_score_to_peak_percent(picked_real_score);
+  const float best_peak_percent = convert_score_to_peak_percent(best_real_score);
+  const float median_peak_percent = convert_score_to_peak_percent(median_real_score);
+  ValidationResult validation_result;
+  validation_result.set_loss(validation_loss);
+  validation_result.set_picked_peak_percent(picked_peak_percent);
+  validation_result.set_best_peak_percent(best_peak_percent);
+  validation_result.set_median_peak_percent(median_peak_percent);
+  return validation_result;
 }
 
-
-
-
-
-
-/// Prints how many timings were dropped because the SM clock was off the held one while they ran.
+/// Returns the percent of the FP8 peak a real score stands for: a score is ln(tflops / peak_fp8_tflops).
 ///
-///   off_clock_count   how many timings were dropped
-void print_off_clock_count(std::size_t off_clock_count) {
-  std::printf("%zu timings dropped: the SM clock was more than %d MHz off %u MHz\n", off_clock_count, held_clock_tolerance_mhz, held_sm_clock_mhz);
+///   score   a real score, as real_score gives it
+float convert_score_to_peak_percent(float score) {
+  return 100.0f * std::exp(score);
+}
+
+/// Prints a measure on the validation batch on a line of its own: the step it was measured after, the loss, the
+/// percent of the FP8 peak the model's pick, the batch's best and its median reach, and the validation shape.
+///
+///   validation_shape    the validation shape's m, n and k, in that order
+///   validation_result   what the measure gave, as make_validation_result gives it
+///   step_number         the last step trained before it was measured
+void print_validation_loss(const std::vector<int>& validation_shape, const ValidationResult& validation_result, int step_number) {
+  const float validation_loss = validation_result.get_loss();
+  const float picked_peak_percent = validation_result.get_picked_peak_percent();
+  const float best_peak_percent = validation_result.get_best_peak_percent();
+  const float median_peak_percent = validation_result.get_median_peak_percent();
+  std::printf("val      step %6d | val loss %.4f | peak: pick %.1f%% best %.1f%% median %.1f%% | shape m %d n %d k %d\n", step_number, validation_loss, picked_peak_percent, best_peak_percent, median_peak_percent, validation_shape[0], validation_shape[1], validation_shape[2]);
+  std::fflush(stdout);
+}
+
+/// Saves the model's parameters to a file, in the layout this file's first comment gives. The file is written under
+/// another name first and renamed when whole, so a run stopped during a save leaves the last whole save as it was.
+///
+///   cost_model   the model's parameters
+///   model_path   the file to save to, as make_model_path gives it
+void save_cost_model(const CostModel& cost_model, const std::string& model_path) {
+  const std::filesystem::path model_file_path = model_path;
+  const std::filesystem::path model_folder = model_file_path.parent_path();
+  std::filesystem::create_directories(model_folder);
+  const std::string unfinished_path = model_path + unfinished_extension;
+  std::ofstream model_file(unfinished_path, std::ios::binary);
+  if (!model_file) throw Error(error_message::cannot_open, unfinished_path);
+
+  const std::vector<Tensor> tensors = list_tensors(cost_model);
+  const std::uint64_t tensor_count = tensors.size();
+  write_number(model_file, tensor_count);
+  for (const Tensor& tensor : tensors) write_tensor(model_file, tensor);
+  model_file.close();
+  if (!model_file) throw Error(error_message::cannot_open, unfinished_path);
+  std::filesystem::rename(unfinished_path, model_path);
+}
+
+/// Writes one 64-bit number, in the CPU's byte order.
+///
+///   model_file   the file being saved
+///   number       the number to write
+void write_number(std::ofstream& model_file, std::uint64_t number) {
+  const char* number_bytes = reinterpret_cast<const char*>(&number);
+  model_file.write(number_bytes, sizeof(number));
+}
+
+/// Writes one tensor: its number of dimensions, each dimension's size and its bytes for each value, then its values
+/// as they are on the GPU.
+///
+///   model_file   the file being saved
+///   tensor       one of the model's tensors
+void write_tensor(std::ofstream& model_file, const Tensor& tensor) {
+  const Shape& shape = tensor.shape();
+  const std::uint64_t dim_count = shape.size();
+  write_number(model_file, dim_count);
+  for (const std::size_t dim_size : shape) write_number(model_file, dim_size);
+  const std::uint64_t element_size = tensor.element_size();
+  write_number(model_file, element_size);
+
+  const std::size_t value_count = tensor.numel();
+  const std::size_t byte_count = value_count * element_size;
+  std::vector<char> values(byte_count);
+  char* values_data = values.data();
+  const void* tensor_data = tensor.data_ptr();
+  const cudaError_t copy_result = cudaMemcpy(values_data, tensor_data, byte_count, cudaMemcpyDeviceToHost);
+  if (copy_result != cudaSuccess) {
+    const char* error_text = cudaGetErrorString(copy_result);
+    throw Error(error_message::cuda_failed, cuda_copy_name, error_text);
+  }
+  const std::streamsize stream_byte_count = static_cast<std::streamsize>(byte_count);
+  model_file.write(values_data, stream_byte_count);
+}
+
+/// Prints that the model was saved, and after which step.
+///
+///   model_path    the file it was saved to
+///   step_number   the last step trained before the save
+void print_saved_model(const std::string& model_path, int step_number) {
+  const char* model_text = model_path.c_str();
+  std::printf("saved    %s after step %d\n", model_text, step_number);
+  std::fflush(stdout);
 }
 
 }  // namespace tuner
