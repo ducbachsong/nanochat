@@ -15,7 +15,12 @@ namespace tuner {
 class CostModelActivations {
  private:
   Tensor token_ids_;  // {settings, knob_count} int: the forward's input, each setting's token ids.
-  Tensor tokens_;  // {settings, tokens, embedding_dim} bfloat16: each token's row from the table, the first block's input.
+  // {settings, knob_count} float: the forward's input too, a number knob's normalized value, 0 for a knob read by its
+  // value.
+  Tensor token_values_;
+  // {settings, tokens, embedding_dim} bfloat16: each token's row from the table, plus its value times its row of
+  // value_weight, the first block's input.
+  Tensor tokens_;
   std::vector<CostModelBlockActivations> block_activations_;  // block_count of them: what each block keeps.
   std::vector<Tensor> block_outputs_;  // block_count of them, {settings, tokens, embedding_dim} bfloat16 each.
   Tensor summary_;  // {settings, 1, embedding_dim} bfloat16: the summary token's row out of the last block.
@@ -29,6 +34,8 @@ class CostModelActivations {
  public:
   const Tensor& get_token_ids() const { return token_ids_; }
   void set_token_ids(const Tensor& token_ids) { token_ids_ = token_ids; }
+  const Tensor& get_token_values() const { return token_values_; }
+  void set_token_values(const Tensor& token_values) { token_values_ = token_values; }
   const Tensor& get_tokens() const { return tokens_; }
   void set_tokens(const Tensor& tokens) { tokens_ = tokens; }
   const std::vector<CostModelBlockActivations>& get_all_block_activations() const { return block_activations_; }

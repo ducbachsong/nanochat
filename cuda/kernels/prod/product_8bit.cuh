@@ -24,7 +24,7 @@
 #include "../round_8bit.cuh"         // the 8-bit copies: round_8bit_per_tensor, ROUND_8BIT_ROW_LENGTH_MULTIPLE
 #include "../../structures/Product8bitCopies.cuh"
 
-// the setting's defaults: the tuner sweeps each knob, as kernels_config.json lists them
+// the setting's defaults: the tuner sweeps each knob, as data_set_config.json lists them
 #define PRODUCT_8BIT_PRODUCER_REGISTERS 24                // with 2 consumer warpgroups: the producer's registers a thread (setmaxnreg), the consumers take the rest; the tuner sweeps it
 #define PRODUCT_8BIT_IN_FLIGHT 0                          // steps of WGMMAs left running while the threads go on (STAGES - 1 at most: the set must be free); the tuner sweeps it
 #define PRODUCT_8BIT_PROMOTION_STEPS 0                    // steps the tensor cores add up before their sum moves into float registers; 0: never. wgmma_matmul_8bit's 4: as accurate as 1 (H100 NVL); the tuner sweeps it

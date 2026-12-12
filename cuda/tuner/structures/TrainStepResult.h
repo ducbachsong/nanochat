@@ -4,7 +4,8 @@
 
 namespace tuner {
 
-/// What one training step gives: the batch's loss, the gradients' norm, the learning rate it used and how long it took.
+/// What one training step gives: the batch's loss, the gradients' norm, the learning rate it used and how long it
+/// took.
 class TrainStepResult {
  private:
   float loss_ = 0.0f;  // The batch's loss before the step.

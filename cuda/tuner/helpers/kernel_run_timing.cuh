@@ -17,7 +17,7 @@ template <typename Launch>
 KernelRunResult time_kernel_launch(const Launch& launch);
 
 /// Runs the kernel warmup_run_count times without keeping the time, then timed_run_count times, and returns their mean
-/// milliseconds and how far apart the fastest and slowest were. The first run that fails is returned as it is.
+/// milliseconds. The first run that fails is returned as it is.
 ///
 ///   kernel_input   what the kernel runs on, with the knobs of the setting to time
 template <typename Input>
@@ -30,25 +30,18 @@ KernelRunResult run_kernel_several_times(const Input& kernel_input) {
   }
 
   double total_milliseconds = 0.0;
-  double fastest_milliseconds = 0.0;
-  double slowest_milliseconds = 0.0;
   for (int run = 0; run < timed_run_count; ++run) {
     const KernelRunResult run_result = run_kernel_once(kernel_input);
     const bool ran = run_result.has_run();
     if (!ran) return run_result;
     const double milliseconds = run_result.get_milliseconds();
     total_milliseconds += milliseconds;
-    // The first run starts both the fastest and the slowest.
-    if (run == 0 || milliseconds < fastest_milliseconds) fastest_milliseconds = milliseconds;
-    if (run == 0 || milliseconds > slowest_milliseconds) slowest_milliseconds = milliseconds;
   }
 
   const double mean_milliseconds = total_milliseconds / timed_run_count;
-  const double milliseconds_spread_percent = 100.0 * (slowest_milliseconds - fastest_milliseconds) / mean_milliseconds;
   KernelRunResult kernel_run_result;
   kernel_run_result.set_status(RunStatus::ran);
   kernel_run_result.set_milliseconds(mean_milliseconds);
-  kernel_run_result.set_milliseconds_spread_percent(milliseconds_spread_percent);
   return kernel_run_result;
 }
 

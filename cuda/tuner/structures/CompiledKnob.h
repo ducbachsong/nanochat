@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "Enums.h"
-#include "KernelConfig.h"
+#include "KernelBuildConfig.h"
 #include "Knob.h"
 
 namespace tuner {
@@ -14,12 +14,12 @@ namespace tuner {
 /// A knob built into the kernel: a knob whose run type is compiled.
 class CompiledKnob : public Knob {
  public:
-  /// Returns the kernel's compiled knobs, in kernels_config.json's order: only they make a build, since a launched
-  /// knob's value is given when the kernel runs, not when it is built.
+  /// Returns the kernel's compiled knobs, in kernels_build_config.json's order: only they make a build, since a
+  /// launched knob's value is given when the kernel runs, not when it is built.
   ///
-  ///   kernel_config   the kernel, for its knobs
-  static std::vector<CompiledKnob> get_compiled_knobs(const KernelConfig& kernel_config) {
-    const std::vector<Knob>& knobs = kernel_config.get_knobs();
+  ///   kernel_build_config   the kernel, for its knobs
+  static std::vector<CompiledKnob> get_compiled_knobs(const KernelBuildConfig& kernel_build_config) {
+    const std::vector<Knob>& knobs = kernel_build_config.get_knobs();
     std::vector<CompiledKnob> compiled_knobs;
     for (const Knob& knob : knobs) {
       const RunType run_type = knob.get_run_type();

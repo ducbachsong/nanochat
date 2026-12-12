@@ -10,12 +10,15 @@
 
 namespace tuner {
 
-/// The whole cost model's parameters, all bfloat16, in the order a setting passes through them: the embedding table
-/// and the summary token, the blocks, the final layer norm, then the score head. The gradients have the same shapes,
-/// so they are held in one of these too.
+/// The whole cost model's parameters, all bfloat16, in the order a setting passes through them: the embedding table,
+/// value_weight and the summary token, the blocks, the final layer norm, then the score head. The gradients have the
+/// same shapes, so they are held in one of these too.
 class CostModel {
  private:
   Tensor embedding_table_;  // {vocab_size, embedding_dim}: one row for each token id, which no two knobs share.
+  // {vocab_size, embedding_dim}: for each token id, the row a number knob's normalized value is multiplied by before it
+  // is added to the token's row.
+  Tensor value_weight_;
   Tensor summary_token_;  // {1, embedding_dim}: the row added after every setting's tokens, which the score is read from.
   std::vector<CostModelBlock> blocks_;  // block_count of them, run one after another.
   Tensor lnf_weight_;  // {embedding_dim}: the final layer norm, on the summary token's row after the last block.
@@ -29,6 +32,8 @@ class CostModel {
  public:
   const Tensor& get_embedding_table() const { return embedding_table_; }
   void set_embedding_table(const Tensor& embedding_table) { embedding_table_ = embedding_table; }
+  const Tensor& get_value_weight() const { return value_weight_; }
+  void set_value_weight(const Tensor& value_weight) { value_weight_ = value_weight; }
   const Tensor& get_summary_token() const { return summary_token_; }
   void set_summary_token(const Tensor& summary_token) { summary_token_ = summary_token; }
   const std::vector<CostModelBlock>& get_blocks() const { return blocks_; }

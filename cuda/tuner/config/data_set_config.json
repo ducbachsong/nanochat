@@ -1,0 +1,263 @@
+{
+  "qkv": {
+    "knobs": {
+      "m":                    {"values": [16384]},
+      "n":                    {"values": [1536, 1920, 2688, 3072, 4224, 5376, 6912, 9216, 12288, 15360]},
+      "k":                    {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "block_rows_per_group": {"values": [1, 4, 8, 16, 32, 64, 128, 256]},
+      "blocks":               {"values": [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096]},
+      "row_groups":           {"values": [1, 2]},
+      "columns":              {"values": [64, 128]},
+      "stages":               {"values": [1, 2, 3, 4]},
+      "cluster":              {"values": [1, 2]},
+      "producer_registers":   {"values": [24, 48, 96, 168]},
+      "in_flight":            {"values": [0, 1, 2, 3]},
+      "promotion_steps":      {"values": [0, 1, 2, 4, 8]}
+    }
+  },
+  "attention_output": {
+    "knobs": {
+      "m":                    {"values": [16384]},
+      "n":                    {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "k":                    {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "block_rows_per_group": {"values": [1, 4, 8, 16, 32, 64, 128, 256]},
+      "blocks":               {"values": [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096]},
+      "row_groups":           {"values": [1, 2]},
+      "columns":              {"values": [64, 128]},
+      "stages":               {"values": [1, 2, 3, 4]},
+      "cluster":              {"values": [1, 2]},
+      "producer_registers":   {"values": [24, 48, 96, 168]},
+      "in_flight":            {"values": [0, 1, 2, 3]},
+      "promotion_steps":      {"values": [0, 1, 2, 4, 8]}
+    }
+  },
+  "mlp_up": {
+    "knobs": {
+      "m":                    {"values": [16384]},
+      "n":                    {"values": [2048, 2560, 3584, 4096, 5632, 7168, 9216, 12288, 16384, 20480]},
+      "k":                    {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "block_rows_per_group": {"values": [1, 4, 8, 16, 32, 64, 128, 256]},
+      "blocks":               {"values": [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096]},
+      "row_groups":           {"values": [1, 2]},
+      "columns":              {"values": [64, 128, 256]},
+      "stages":               {"values": [1, 2, 3, 4]},
+      "cluster":              {"values": [1, 2]},
+      "producer_registers":   {"values": [24, 48, 96, 168]},
+      "in_flight":            {"values": [0, 1, 2, 3]},
+      "pingpong":             {"values": [0, 1]},
+      "promotion_steps":      {"values": [0, 1, 2, 4, 8]}
+    }
+  },
+  "mlp_down": {
+    "knobs": {
+      "m":                    {"values": [16384]},
+      "n":                    {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "k":                    {"values": [2048, 2560, 3584, 4096, 5632, 7168, 9216, 12288, 16384, 20480]},
+      "block_rows_per_group": {"values": [1, 4, 8, 16, 32, 64, 128, 256]},
+      "blocks":               {"values": [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096]},
+      "row_groups":           {"values": [1, 2]},
+      "columns":              {"values": [64, 128]},
+      "stages":               {"values": [1, 2, 3, 4]},
+      "cluster":              {"values": [1, 2]},
+      "producer_registers":   {"values": [24, 48, 96, 168]},
+      "in_flight":            {"values": [0, 1, 2, 3]},
+      "promotion_steps":      {"values": [0, 1, 2, 4, 8, 16, 32]}
+    }
+  },
+  "head": {
+    "knobs": {
+      "m":                    {"values": [16384]},
+      "n":                    {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "k":                    {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "block_rows_per_group": {"values": [16]},
+      "blocks":               {"values": [0]},
+      "row_groups":           {"values": [2]},
+      "columns":              {"values": [128]},
+      "stages":               {"values": [4]},
+      "cluster":              {"values": [1]},
+      "producer_registers":   {"values": [24]},
+      "in_flight":            {"values": [0]},
+      "promotion_steps":      {"values": [0]}
+    }
+  },
+  "qkv_input_grad": {
+    "knobs": {
+      "m":                    {"values": [16384]},
+      "n":                    {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "k":                    {"values": [1536, 1920, 2688, 3072, 4224, 5376, 6912, 9216, 12288, 15360]},
+      "block_rows_per_group": {"values": [1, 4, 8, 16, 32, 64, 128, 256]},
+      "blocks":               {"values": [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096]},
+      "row_groups":           {"values": [1, 2]},
+      "columns":              {"values": [64, 128]},
+      "stages":               {"values": [1, 2, 3, 4]},
+      "cluster":              {"values": [1, 2]},
+      "producer_registers":   {"values": [24, 48, 96, 168]},
+      "in_flight":            {"values": [0, 1, 2, 3]},
+      "promotion_steps":      {"values": [0, 1, 2, 4, 8, 16, 32]}
+    }
+  },
+  "attention_output_input_grad": {
+    "knobs": {
+      "m":                    {"values": [16384]},
+      "n":                    {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "k":                    {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "block_rows_per_group": {"values": [1, 4, 8, 16, 32, 64, 128, 256]},
+      "blocks":               {"values": [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096]},
+      "row_groups":           {"values": [1, 2]},
+      "columns":              {"values": [64, 128]},
+      "stages":               {"values": [1, 2, 3, 4]},
+      "cluster":              {"values": [1, 2]},
+      "producer_registers":   {"values": [24, 48, 96, 168]},
+      "in_flight":            {"values": [0, 1, 2, 3]},
+      "promotion_steps":      {"values": [0, 1, 2, 4, 8]}
+    }
+  },
+  "mlp_up_input_grad": {
+    "knobs": {
+      "m":                    {"values": [16384]},
+      "n":                    {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "k":                    {"values": [2048, 2560, 3584, 4096, 5632, 7168, 9216, 12288, 16384, 20480]},
+      "block_rows_per_group": {"values": [1, 4, 8, 16, 32, 64, 128, 256]},
+      "blocks":               {"values": [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096]},
+      "row_groups":           {"values": [1, 2]},
+      "columns":              {"values": [64, 128]},
+      "stages":               {"values": [1, 2, 3, 4]},
+      "cluster":              {"values": [1, 2]},
+      "producer_registers":   {"values": [24, 48, 96, 168]},
+      "in_flight":            {"values": [0, 1, 2, 3]},
+      "promotion_steps":      {"values": [0, 1, 2, 4, 8, 16, 32]}
+    }
+  },
+  "mlp_down_input_grad": {
+    "knobs": {
+      "m":                    {"values": [16384]},
+      "n":                    {"values": [2048, 2560, 3584, 4096, 5632, 7168, 9216, 12288, 16384, 20480]},
+      "k":                    {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "block_rows_per_group": {"values": [1, 4, 8, 16, 32, 64, 128, 256]},
+      "blocks":               {"values": [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096]},
+      "row_groups":           {"values": [1, 2]},
+      "columns":              {"values": [64, 128]},
+      "stages":               {"values": [1, 2, 3, 4]},
+      "cluster":              {"values": [1, 2]},
+      "producer_registers":   {"values": [24, 48, 96, 168]},
+      "in_flight":            {"values": [0, 1, 2, 3]},
+      "promotion_steps":      {"values": [0, 1, 2, 4, 8]}
+    }
+  },
+  "head_input_grad": {
+    "knobs": {
+      "m":                    {"values": [16384]},
+      "n":                    {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "k":                    {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "block_rows_per_group": {"values": [4]},
+      "blocks":               {"values": [0]},
+      "row_groups":           {"values": [2]},
+      "columns":              {"values": [128]},
+      "stages":               {"values": [4]},
+      "cluster":              {"values": [1]},
+      "producer_registers":   {"values": [24]},
+      "in_flight":            {"values": [0]},
+      "promotion_steps":      {"values": [8]}
+    }
+  },
+  "qkv_weight_grad": {
+    "knobs": {
+      "m":                            {"values": [1536, 1920, 2688, 3072, 4224, 5376, 6912, 9216, 12288, 15360]},
+      "n":                            {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "k":                            {"values": [16384]},
+      "block_rows_per_group":         {"values": [4]},
+      "blocks":                       {"values": [0]},
+      "splits":                       {"values": [1]},
+      "splits_sum_threads_per_block": {"values": [256]},
+      "row_groups":                   {"values": [2]},
+      "columns":                      {"values": [128]},
+      "stages":                       {"values": [4]},
+      "cluster":                      {"values": [1]},
+      "producer_registers":           {"values": [48]},
+      "in_flight":                    {"values": [0]},
+      "promotion_steps":              {"values": [0]},
+      "staged_rows":                  {"values": [64]},
+      "staged_row_padding":           {"values": [16]}
+    }
+  },
+  "attention_output_weight_grad": {
+    "knobs": {
+      "m":                            {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "n":                            {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "k":                            {"values": [16384]},
+      "block_rows_per_group":         {"values": [4]},
+      "blocks":                       {"values": [0]},
+      "splits":                       {"values": [0]},
+      "splits_sum_threads_per_block": {"values": [256]},
+      "row_groups":                   {"values": [2]},
+      "columns":                      {"values": [128]},
+      "stages":                       {"values": [4]},
+      "cluster":                      {"values": [1]},
+      "producer_registers":           {"values": [24]},
+      "in_flight":                    {"values": [0]},
+      "promotion_steps":              {"values": [0]},
+      "staged_rows":                  {"values": [64]},
+      "staged_row_padding":           {"values": [8]}
+    }
+  },
+  "mlp_up_weight_grad": {
+    "knobs": {
+      "m":                            {"values": [2048, 2560, 3584, 4096, 5632, 7168, 9216, 12288, 16384, 20480]},
+      "n":                            {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "k":                            {"values": [16384]},
+      "block_rows_per_group":         {"values": [4]},
+      "blocks":                       {"values": [0]},
+      "splits":                       {"values": [1]},
+      "splits_sum_threads_per_block": {"values": [256]},
+      "row_groups":                   {"values": [2]},
+      "columns":                      {"values": [128]},
+      "stages":                       {"values": [4]},
+      "cluster":                      {"values": [1]},
+      "producer_registers":           {"values": [48]},
+      "in_flight":                    {"values": [0]},
+      "promotion_steps":              {"values": [0]},
+      "staged_rows":                  {"values": [64]},
+      "staged_row_padding":           {"values": [8]}
+    }
+  },
+  "mlp_down_weight_grad": {
+    "knobs": {
+      "m":                            {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "n":                            {"values": [2048, 2560, 3584, 4096, 5632, 7168, 9216, 12288, 16384, 20480]},
+      "k":                            {"values": [16384]},
+      "block_rows_per_group":         {"values": [64]},
+      "blocks":                       {"values": [0]},
+      "splits":                       {"values": [1]},
+      "splits_sum_threads_per_block": {"values": [256]},
+      "row_groups":                   {"values": [2]},
+      "columns":                      {"values": [128]},
+      "stages":                       {"values": [4]},
+      "cluster":                      {"values": [1]},
+      "producer_registers":           {"values": [32]},
+      "in_flight":                    {"values": [0]},
+      "promotion_steps":              {"values": [0]},
+      "staged_rows":                  {"values": [32]},
+      "staged_row_padding":           {"values": [4]}
+    }
+  },
+  "head_weight_grad": {
+    "knobs": {
+      "m":                            {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "n":                            {"values": [512, 640, 896, 1024, 1408, 1792, 2304, 3072, 4096, 5120]},
+      "k":                            {"values": [16384]},
+      "block_rows_per_group":         {"values": [1]},
+      "blocks":                       {"values": [0]},
+      "splits":                       {"values": [1]},
+      "splits_sum_threads_per_block": {"values": [256]},
+      "row_groups":                   {"values": [2]},
+      "columns":                      {"values": [128]},
+      "stages":                       {"values": [4]},
+      "cluster":                      {"values": [1]},
+      "producer_registers":           {"values": [48]},
+      "in_flight":                    {"values": [0]},
+      "promotion_steps":              {"values": [0]},
+      "staged_rows":                  {"values": [32]},
+      "staged_row_padding":           {"values": [8]}
+    }
+  }
+}

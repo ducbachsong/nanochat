@@ -24,37 +24,52 @@ when they are next rewritten.
   the kernels in `cuda/kernels/` and in `cuda/kernels/prod/` alike.
 - Kernel code is written once. Uses that differ only in their sizes or their default knobs share one kernel file,
   named for what it works out (`product_8bit`, `weight_grad_8bit`), and structures with the same fields are one
-  structure (`Product8bitCopies`). Each use stays an entry of its own in `kernels_config.json`, with its own run file.
+  structure (`Product8bitCopies`). Each use stays an entry of its own in `kernels_build_config.json`, with its own run
+  file.
 - A kernel file that only one other kernel file includes is folded into that file, in a section of its own, and
   deleted (`wgmma_matmul_8bit.cuh` lives inside `linear_8bit.cuh`).
 - Inside `cuda/tuner/`: `structures/` holds the structures (`Error.h` too), `helpers/` the code that serves the rest
-  (`generate_dataset.h`, `generate_tokenized_dataset.h`), `lib/` third-party code (`json.hpp`, nlohmann/json),
+  (`generate_dataset.h`, `sm_clock.h`), `lib/` third-party code (`json.hpp`, nlohmann/json),
   `data-set/` the data files they write (`qkv.csv`), and `kernel_runs/` each kernel's run file. Data files never sit
   beside code.
-- Facts about the kernels live in data, not in code: `cuda/tuner/kernels_config.json` holds each kernel's size
-  (`m_scale`, `n_scale`, `k_scale`) and its knobs, each knob with its `values` and its `run_type` (`compiled` or
-  `launched`). Code reads them from there and never writes the same fact again.
+- Facts about the kernels live in data, not in code, and in two files. `cuda/tuner/config/kernels_build_config.json`
+  holds only each kernel's knobs and each knob's `run_type` (`compiled` or `launched`).
+  `cuda/tuner/config/data_set_config.json` holds each knob's `values`: the builder builds every combination of the
+  compiled knobs' values from it, and `generate_dataset.h` writes the data set from it.
+  Code reads them from there and never writes the same fact again.
 - What is particular to one kernel (its inputs, how to make them, its steps) lives in its own run file,
   `cuda/tuner/kernel_runs/<kernel>_run.cuh`. Every run file gives the same names (`kernel_name`, `KernelInput`,
   `init_kernel_input`, `run_kernel_once`). There is one copy file for every kernel, `kernel_copy.cu`, which the builder
   writes into the build folder; it includes no run file itself. Each build puts the kernel's run file in front of it
   (`nvcc -include`) and builds it once for each combination of the compiled knobs, each into an object file
-  (`nvcc -c`) that adds its copy to the run file's table. The tuning program, `tune_kernel.cu`, gets the run file put
-  in front of it the same way, so it names no kernel itself.
+  (`nvcc -c`) that adds its copy to the run file's table. The tuning program, `cost_model_8bit.cu`, gets the run file
+  put in front of it the same way, so it names no kernel itself.
 - Kernels that run the same prod kernel the same way share its run code (`product_8bit_run.cuh`); each one's own run
   file only gives its `kernel_name` and includes that code.
-- No warmup data set: `generate_dataset.h` writes the settings in a random order, and the tuning reads them one row
-  after another. The first round times the first rows; each round after it times the model's picks and the next rows,
-  and the rounds go on until the model has trained `train_steps` steps, on a warmup and cosine learning-rate schedule.
+- No warmup data set, no rounds and no training set: `generate_dataset.h` writes `data_set_settings` different
+  combinations of the knobs' values, picked at random, and each training step times the data set's next rows until
+  `batch_settings` of them have run, then trains the model one step on them, on a warmup and cosine learning-rate
+  schedule. The steps' number follows Chinchilla's rule: the model's parameters x `tokens_per_parameter`, a setting
+  `knob_count + 1` tokens. Every setting is used for one step only. The model picks no settings, and the tuning prints
+  no answer for each shape: it only trains the model and logs its losses.
+- The validation loss is measured once, after the training, at a shape the model never trained on. The data set
+  holds only the sizes `data_set_config.json` lists, so the tuner picks each of m, n and k at random from outside its
+  list: a multiple of `size_multiple` between the list's smallest and largest. A size with one listed value keeps it.
+  No shape is written down for validation, and the data set leaves no listed shape out.
+- m, n and k have one token id each in `dictionary.json`, whatever their size. The size goes in normalized,
+  (log2(size) - `size_log2_mean`) / `size_log2_spread`, times the knob's learned row of `value_weight`, added to its
+  table row (`token_embedding.cuh`). Every shape trains the same two rows, so a size never trained on still lands
+  between the sizes beside it. A learned row for each size would leave it random.
+- Every timing is taken with the GPU's SM clock held still (`helpers/sm_clock.h`, through NVML, as on main): left free,
+  the clock moves with power and heat, and a setting's time moves with it. A timing taken off the held clock is dropped.
 - A knob is never fixed in code: compiled knobs come from the build (`-DKNOB_...`); launched knobs the built program
-  reads straight from `kernels_config.json` itself, and it runs every combination of their values, with no
-  command-line arguments.
-- `kernels_config.json` holds each value exactly as the kernel takes it, so no code translates it: `blocks` 2 is two
+  reads from the data set's rows, which `data_set_config.json`'s values made, with no command-line arguments.
+- `data_set_config.json` holds each value exactly as the kernel takes it, so no code translates it: `blocks` 2 is two
   blocks, and "as many as the GPU runs at once" is the kernel's own `0`, not a stand-in or a multiplier.
 - Building and running are separate jobs in separate files: the builder (`kernel_builder.h`) knows nothing about the
   program that runs a kernel, and that program's path belongs to the run side.
-- A lookup that several programs need belongs in the header that owns the data (`read_kernel_config(name)` in
-  `kernels_config.h`), not in each program.
+- A lookup that several programs need belongs in the header that owns the data (`read_kernel_build_config(name)` in
+  `KernelBuildConfig.h`), not in each program.
 
 ## Code
 
@@ -78,23 +93,24 @@ when they are next rewritten.
   longer string: `cpp_standard = "c++17"` and `gpu_architecture = "90a"`, and a function builds the flags from them.
   A tool's own spellings are constants too (`define_flag = "-D"`, `real_architecture_prefix = "code=sm_"`); only
   punctuation (a space, a comma, `=`, quotes) is written where the string is built.
-- A file path is a parameter with a default (`path = default_kernels_config_path`): callers pass a path only to use
-  another file.
+- A file path is a parameter with a default (`path = default_kernels_build_config_path`): callers pass a path only to
+  use another file.
 - Constants are `constexpr`, not `#define` (ES.45, Enum.1). Keep `#define` for include guards and for values a
   kernel file must read as a macro.
 - Use `enum class` (Enum.3) with lower-case enumerators (Enum.5).
 - One structure per thing the code reads, and plain numbers sit in it directly rather than in a structure of their own.
   No nested classes or enums: a part of a structure is a structure of its own in its own file (`Knob` in `Knob.h`, used
-  by `KernelConfig`). Every enum class sits in one file, `structures/Enums.h`. A kind of a structure inherits from it
-  (`CompiledKnob : public Knob`), and a structure's name is singular: it holds one thing (`CompiledKnob`, not
+  by `KernelBuildConfig`). Every enum class sits in one file, `structures/Enums.h`. A kind of a structure inherits from
+  it (`CompiledKnob : public Knob`), and a structure's name is singular: it holds one thing (`CompiledKnob`, not
   `CompiledKnobs`).
 - Every structure lives in `cuda/tuner/structures/`, one file each, named for it: the class and its file have the same
   name, letter for letter (`Product8bitKernelInput` in `Product8bitKernelInput.cuh`, `CompiledKnob` in
   `CompiledKnob.h`). It is a class with private fields ending in `_` and a `get_`/`set_` pair for each field
-  (`get_name()`, `set_name(...)`); a table also gets one entry (`get_row(token_id)`, `set_row(...)`). Code uses only
-  these, never a field. This is chosen over C.131 ("Avoid trivial getters and setters"). Getters and setters get no
-  comment: what the field holds is said once, beside the private field. The private fields come first in the class, then
-  the public getters and setters.
+  (`get_name()`, `set_name(...)`); a table also gets one entry (`get_row(token_id)`, `set_row(...)`), and a list that
+  grows one item at a time an `add_`, so it is not copied out and back to add one. Code uses only these, never a field.
+  This is chosen over C.131 ("Avoid trivial getters and setters"). Getters and setters get no comment: what the field
+  holds is said once, beside the private field. The private fields come first in the class, then the public getters and
+  setters.
 - Fill a structure field by field with its setters and named variables (`knob.set_values(...)`), not by position in
   braces. No structured bindings (`auto [a, b]`): read each part into a variable with its own name.
 - Return several values as a named struct, never `std::tuple` or `std::pair` with unnamed meaning (F.21).
@@ -120,7 +136,7 @@ when they are next rewritten.
 - Report errors by throwing `tuner::Error` from `cuda/tuner/structures/Error.h` (E.2).
 - Every message lives in `Error.h`'s `error_message` namespace and is general (`cannot_open`, `unknown_value`,
   `not_found`). What is specific to this case (a path, a key, a value) is passed as details after it:
-  `Error(error_message::not_found, name, path)` prints `not found: mlp_side, cuda/tuner/kernels_config.json`.
+  `Error(error_message::not_found, name, path)` prints `not found: mlp_side, cuda/tuner/kernels_build_config.json`.
 - `main` has one `catch (const std::exception&)`, which catches `tuner::Error` and library errors alike, reads the
   message into a variable (`const char* message = error.what();`), makes `const Error tuner_error(message);`, calls
   `tuner_error.print()` and returns `EXIT_FAILURE`.
@@ -131,12 +147,12 @@ when they are next rewritten.
   (AutoTVM); a matrix product's sizes are **m, n, k** (BLAS, CUTLASS); the
   model's token count is **vocab_size**, the numbers in each token's row **embedding_dim**, and the mean of its
   squared errors in training its **loss**.
-- A file's name says what it works on as well as its role: `kernel_builder.h`, `kernels_config.h`, not a bare
+- A file's name says what it works on as well as its role: `kernel_builder.h`, `kernels_build_config.json`, not a bare
   `builder.h`.
-- A name says whether it holds one thing or many: `read_kernel_config` returns one kernel, `read_kernels_config`
-  returns the list.
-- Types are `PascalCase` (`KernelConfig`, `CostModel`). Functions and variables are `snake_case`. Private members end
-  in `_`.
+- A name says whether it holds one thing or many: `read_kernel_build_config` returns one kernel,
+  `read_kernels_build_config` returns the list.
+- Types are `PascalCase` (`KernelBuildConfig`, `CostModel`). Functions and variables are `snake_case`. Private members
+  end in `_`.
 - Name a value by what it holds, in whole English words: `settings`, `milliseconds`, `kernel_index`. No type labels
   such as `_val`, `_list`, `_map` or `_ptr` (NL.5). A variable that still holds raw JSON ends in `_json`
   (`knob_json`), to tell it from the struct it becomes.
@@ -145,8 +161,8 @@ when they are next rewritten.
 - A variable that holds a structure carries the structure's whole name, in snake_case, with what is particular to it
   around it: `train_kernel_settings` and `predicted_kernel_setting` for `KernelSetting`, `best_kernel_run_result` for
   `KernelRunResult`; not `predicted_setting` or `best_result`.
-- A name says what the value is to the code that uses it, and stays short: the settings a round times and then trains
-  on are `train_kernel_settings`, not `kernel_settings_to_time` or `new_training_kernel_settings`.
+- A name says what the value is to the code that uses it, and stays short: the settings the program times and then
+  trains on are `train_kernel_settings`, not `kernel_settings_to_time` or `new_training_kernel_settings`.
 - Ask before renaming anything the user has not named.
 - No prefix that names who uses the code (`tuner_`, `TUNER_`): a kernel, its file and its constants are named for
   what they do.
@@ -168,10 +184,10 @@ when they are next rewritten.
 - Above a function, `///` says what it does in one or two sentences, then lists its parameters:
 
   ```cpp
-  /// Returns the kernel with this name from kernels_config.json.
+  /// Returns the kernel with this name from kernels_build_config.json.
   ///
   ///   name   the kernel's name, such as "qkv"
-  ///   path   the kernels_config.json to read; default_kernels_config_path when not given
+  ///   path   the kernels_build_config.json to read; default_kernels_build_config_path when not given
   ```
 
 - How a function works goes in `//` comments inside its body, next to the code it explains.

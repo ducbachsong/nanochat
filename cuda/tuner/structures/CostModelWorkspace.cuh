@@ -23,7 +23,7 @@ class CostModelWorkspace {
   Linear8bitWorkspace readout_linear_;  // The score head's linear layer, which runs once, after the last block.
   // The loss's.
   Tensor scores_grad_;  // {settings} float: how the loss changes with each score.
-  Tensor losses_;  // {shapes} float: each shape's loss.
+  Tensor loss_;  // {1} float: the batch's loss.
   // The backward's, in the order it writes them.
   Tensor readout_input_grad_;  // {settings, embedding_dim} bfloat16
   Tensor lnf_output_grad_;  // {settings, embedding_dim} bfloat16
@@ -56,8 +56,8 @@ class CostModelWorkspace {
   void set_readout_linear(const Linear8bitWorkspace& readout_linear) { readout_linear_ = readout_linear; }
   const Tensor& get_scores_grad() const { return scores_grad_; }
   void set_scores_grad(const Tensor& scores_grad) { scores_grad_ = scores_grad; }
-  const Tensor& get_losses() const { return losses_; }
-  void set_losses(const Tensor& losses) { losses_ = losses; }
+  const Tensor& get_loss() const { return loss_; }
+  void set_loss(const Tensor& loss) { loss_ = loss; }
   const Tensor& get_readout_input_grad() const { return readout_input_grad_; }
   void set_readout_input_grad(const Tensor& readout_input_grad) { readout_input_grad_ = readout_input_grad; }
   const Tensor& get_lnf_output_grad() const { return lnf_output_grad_; }

@@ -18,7 +18,7 @@ namespace tuner {
 /// its object file is, and how its build ended.
 class KernelBuilderObject {
  private:
-  std::vector<int> compiled_values_;  // One value for each compiled knob, in kernels_config.json's order.
+  std::vector<int> compiled_values_;  // One value for each compiled knob, in kernels_build_config.json's order.
   std::string command_;  // The nvcc command that builds it.
   std::string path_;  // The object file nvcc wrote.
   // How its build ended: compile_failed when nvcc could not build it. A failed build is kept, because the model learns

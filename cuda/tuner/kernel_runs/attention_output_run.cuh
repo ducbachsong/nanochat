@@ -7,7 +7,7 @@
 
 namespace tuner {
 
-// The kernel this file runs, as kernels_config.json names it.
+// The kernel this file runs, as kernels_build_config.json names it.
 constexpr const char* kernel_name = "attention_output";
 
 }  // namespace tuner

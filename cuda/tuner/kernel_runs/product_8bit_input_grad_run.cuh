@@ -29,8 +29,8 @@
 
 namespace tuner {
 
-// The compiled knobs' macros, in kernels_config.json's order, for kernel_copy.cu to pass to add_kernel_copy. A macro is
-// expanded only where it is used, so a file that includes this one without the KNOB_ macros still compiles.
+// The compiled knobs' macros, in kernels_build_config.json's order, for kernel_copy.cu to pass to add_kernel_copy. A
+// macro is expanded only where it is used, so a file that includes this one without the KNOB_ macros still compiles.
 #define KERNEL_COMPILED_KNOBS KNOB_ROW_GROUPS, KNOB_COLUMNS, KNOB_STAGES, KNOB_CLUSTER, KNOB_PRODUCER_REGISTERS, KNOB_IN_FLIGHT, KNOB_PROMOTION_STEPS
 
 /// What the kernel runs on, under the name every run file gives it.
@@ -146,7 +146,7 @@ inline KernelRunResult run_kernel_once(const KernelInput& kernel_input) {
   // An input_grad has no bias: an empty tensor tells the product to add none.
   const Tensor no_bias;
 
-  // The compiled knobs' values, in kernels_config.json's order, find the copy built for them.
+  // The compiled knobs' values, in kernels_build_config.json's order, find the copy built for them.
   const int row_groups = kernel_input.get_row_groups();
   const int columns = kernel_input.get_columns();
   const int stages = kernel_input.get_stages();
@@ -164,8 +164,8 @@ inline KernelRunResult run_kernel_once(const KernelInput& kernel_input) {
   return time_kernel_launch(launch);
 }
 
-/// Returns the table of the kernel's compiled copies, each found by its compiled knobs' values in kernels_config.json's
-/// order.
+/// Returns the table of the kernel's compiled copies, each found by its compiled knobs' values in
+/// kernels_build_config.json's order.
 inline std::map<std::vector<int>, KernelCopy>& kernel_copies() {
   // One table for the whole program: an inline function's static is shared by every file that includes this one, so
   // each copy, built in its own object file, adds itself to the same table.

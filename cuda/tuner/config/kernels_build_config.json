@@ -1,0 +1,263 @@
+{
+  "qkv": {
+    "knobs": {
+      "m":                    {"run_type": "launched"},
+      "n":                    {"run_type": "launched"},
+      "k":                    {"run_type": "launched"},
+      "block_rows_per_group": {"run_type": "launched"},
+      "blocks":               {"run_type": "launched"},
+      "row_groups":           {"run_type": "compiled"},
+      "columns":              {"run_type": "compiled"},
+      "stages":               {"run_type": "compiled"},
+      "cluster":              {"run_type": "compiled"},
+      "producer_registers":   {"run_type": "compiled"},
+      "in_flight":            {"run_type": "compiled"},
+      "promotion_steps":      {"run_type": "compiled"}
+    }
+  },
+  "attention_output": {
+    "knobs": {
+      "m":                    {"run_type": "launched"},
+      "n":                    {"run_type": "launched"},
+      "k":                    {"run_type": "launched"},
+      "block_rows_per_group": {"run_type": "launched"},
+      "blocks":               {"run_type": "launched"},
+      "row_groups":           {"run_type": "compiled"},
+      "columns":              {"run_type": "compiled"},
+      "stages":               {"run_type": "compiled"},
+      "cluster":              {"run_type": "compiled"},
+      "producer_registers":   {"run_type": "compiled"},
+      "in_flight":            {"run_type": "compiled"},
+      "promotion_steps":      {"run_type": "compiled"}
+    }
+  },
+  "mlp_up": {
+    "knobs": {
+      "m":                    {"run_type": "launched"},
+      "n":                    {"run_type": "launched"},
+      "k":                    {"run_type": "launched"},
+      "block_rows_per_group": {"run_type": "launched"},
+      "blocks":               {"run_type": "launched"},
+      "row_groups":           {"run_type": "compiled"},
+      "columns":              {"run_type": "compiled"},
+      "stages":               {"run_type": "compiled"},
+      "cluster":              {"run_type": "compiled"},
+      "producer_registers":   {"run_type": "compiled"},
+      "in_flight":            {"run_type": "compiled"},
+      "pingpong":             {"run_type": "compiled"},
+      "promotion_steps":      {"run_type": "compiled"}
+    }
+  },
+  "mlp_down": {
+    "knobs": {
+      "m":                    {"run_type": "launched"},
+      "n":                    {"run_type": "launched"},
+      "k":                    {"run_type": "launched"},
+      "block_rows_per_group": {"run_type": "launched"},
+      "blocks":               {"run_type": "launched"},
+      "row_groups":           {"run_type": "compiled"},
+      "columns":              {"run_type": "compiled"},
+      "stages":               {"run_type": "compiled"},
+      "cluster":              {"run_type": "compiled"},
+      "producer_registers":   {"run_type": "compiled"},
+      "in_flight":            {"run_type": "compiled"},
+      "promotion_steps":      {"run_type": "compiled"}
+    }
+  },
+  "head": {
+    "knobs": {
+      "m":                    {"run_type": "launched"},
+      "n":                    {"run_type": "launched"},
+      "k":                    {"run_type": "launched"},
+      "block_rows_per_group": {"run_type": "launched"},
+      "blocks":               {"run_type": "launched"},
+      "row_groups":           {"run_type": "compiled"},
+      "columns":              {"run_type": "compiled"},
+      "stages":               {"run_type": "compiled"},
+      "cluster":              {"run_type": "compiled"},
+      "producer_registers":   {"run_type": "compiled"},
+      "in_flight":            {"run_type": "compiled"},
+      "promotion_steps":      {"run_type": "compiled"}
+    }
+  },
+  "qkv_input_grad": {
+    "knobs": {
+      "m":                    {"run_type": "launched"},
+      "n":                    {"run_type": "launched"},
+      "k":                    {"run_type": "launched"},
+      "block_rows_per_group": {"run_type": "launched"},
+      "blocks":               {"run_type": "launched"},
+      "row_groups":           {"run_type": "compiled"},
+      "columns":              {"run_type": "compiled"},
+      "stages":               {"run_type": "compiled"},
+      "cluster":              {"run_type": "compiled"},
+      "producer_registers":   {"run_type": "compiled"},
+      "in_flight":            {"run_type": "compiled"},
+      "promotion_steps":      {"run_type": "compiled"}
+    }
+  },
+  "attention_output_input_grad": {
+    "knobs": {
+      "m":                    {"run_type": "launched"},
+      "n":                    {"run_type": "launched"},
+      "k":                    {"run_type": "launched"},
+      "block_rows_per_group": {"run_type": "launched"},
+      "blocks":               {"run_type": "launched"},
+      "row_groups":           {"run_type": "compiled"},
+      "columns":              {"run_type": "compiled"},
+      "stages":               {"run_type": "compiled"},
+      "cluster":              {"run_type": "compiled"},
+      "producer_registers":   {"run_type": "compiled"},
+      "in_flight":            {"run_type": "compiled"},
+      "promotion_steps":      {"run_type": "compiled"}
+    }
+  },
+  "mlp_up_input_grad": {
+    "knobs": {
+      "m":                    {"run_type": "launched"},
+      "n":                    {"run_type": "launched"},
+      "k":                    {"run_type": "launched"},
+      "block_rows_per_group": {"run_type": "launched"},
+      "blocks":               {"run_type": "launched"},
+      "row_groups":           {"run_type": "compiled"},
+      "columns":              {"run_type": "compiled"},
+      "stages":               {"run_type": "compiled"},
+      "cluster":              {"run_type": "compiled"},
+      "producer_registers":   {"run_type": "compiled"},
+      "in_flight":            {"run_type": "compiled"},
+      "promotion_steps":      {"run_type": "compiled"}
+    }
+  },
+  "mlp_down_input_grad": {
+    "knobs": {
+      "m":                    {"run_type": "launched"},
+      "n":                    {"run_type": "launched"},
+      "k":                    {"run_type": "launched"},
+      "block_rows_per_group": {"run_type": "launched"},
+      "blocks":               {"run_type": "launched"},
+      "row_groups":           {"run_type": "compiled"},
+      "columns":              {"run_type": "compiled"},
+      "stages":               {"run_type": "compiled"},
+      "cluster":              {"run_type": "compiled"},
+      "producer_registers":   {"run_type": "compiled"},
+      "in_flight":            {"run_type": "compiled"},
+      "promotion_steps":      {"run_type": "compiled"}
+    }
+  },
+  "head_input_grad": {
+    "knobs": {
+      "m":                    {"run_type": "launched"},
+      "n":                    {"run_type": "launched"},
+      "k":                    {"run_type": "launched"},
+      "block_rows_per_group": {"run_type": "launched"},
+      "blocks":               {"run_type": "launched"},
+      "row_groups":           {"run_type": "compiled"},
+      "columns":              {"run_type": "compiled"},
+      "stages":               {"run_type": "compiled"},
+      "cluster":              {"run_type": "compiled"},
+      "producer_registers":   {"run_type": "compiled"},
+      "in_flight":            {"run_type": "compiled"},
+      "promotion_steps":      {"run_type": "compiled"}
+    }
+  },
+  "qkv_weight_grad": {
+    "knobs": {
+      "m":                            {"run_type": "launched"},
+      "n":                            {"run_type": "launched"},
+      "k":                            {"run_type": "launched"},
+      "block_rows_per_group":         {"run_type": "launched"},
+      "blocks":                       {"run_type": "launched"},
+      "splits":                       {"run_type": "launched"},
+      "splits_sum_threads_per_block": {"run_type": "launched"},
+      "row_groups":                   {"run_type": "compiled"},
+      "columns":                      {"run_type": "compiled"},
+      "stages":                       {"run_type": "compiled"},
+      "cluster":                      {"run_type": "compiled"},
+      "producer_registers":           {"run_type": "compiled"},
+      "in_flight":                    {"run_type": "compiled"},
+      "promotion_steps":              {"run_type": "compiled"},
+      "staged_rows":                  {"run_type": "compiled"},
+      "staged_row_padding":           {"run_type": "compiled"}
+    }
+  },
+  "attention_output_weight_grad": {
+    "knobs": {
+      "m":                            {"run_type": "launched"},
+      "n":                            {"run_type": "launched"},
+      "k":                            {"run_type": "launched"},
+      "block_rows_per_group":         {"run_type": "launched"},
+      "blocks":                       {"run_type": "launched"},
+      "splits":                       {"run_type": "launched"},
+      "splits_sum_threads_per_block": {"run_type": "launched"},
+      "row_groups":                   {"run_type": "compiled"},
+      "columns":                      {"run_type": "compiled"},
+      "stages":                       {"run_type": "compiled"},
+      "cluster":                      {"run_type": "compiled"},
+      "producer_registers":           {"run_type": "compiled"},
+      "in_flight":                    {"run_type": "compiled"},
+      "promotion_steps":              {"run_type": "compiled"},
+      "staged_rows":                  {"run_type": "compiled"},
+      "staged_row_padding":           {"run_type": "compiled"}
+    }
+  },
+  "mlp_up_weight_grad": {
+    "knobs": {
+      "m":                            {"run_type": "launched"},
+      "n":                            {"run_type": "launched"},
+      "k":                            {"run_type": "launched"},
+      "block_rows_per_group":         {"run_type": "launched"},
+      "blocks":                       {"run_type": "launched"},
+      "splits":                       {"run_type": "launched"},
+      "splits_sum_threads_per_block": {"run_type": "launched"},
+      "row_groups":                   {"run_type": "compiled"},
+      "columns":                      {"run_type": "compiled"},
+      "stages":                       {"run_type": "compiled"},
+      "cluster":                      {"run_type": "compiled"},
+      "producer_registers":           {"run_type": "compiled"},
+      "in_flight":                    {"run_type": "compiled"},
+      "promotion_steps":              {"run_type": "compiled"},
+      "staged_rows":                  {"run_type": "compiled"},
+      "staged_row_padding":           {"run_type": "compiled"}
+    }
+  },
+  "mlp_down_weight_grad": {
+    "knobs": {
+      "m":                            {"run_type": "launched"},
+      "n":                            {"run_type": "launched"},
+      "k":                            {"run_type": "launched"},
+      "block_rows_per_group":         {"run_type": "launched"},
+      "blocks":                       {"run_type": "launched"},
+      "splits":                       {"run_type": "launched"},
+      "splits_sum_threads_per_block": {"run_type": "launched"},
+      "row_groups":                   {"run_type": "compiled"},
+      "columns":                      {"run_type": "compiled"},
+      "stages":                       {"run_type": "compiled"},
+      "cluster":                      {"run_type": "compiled"},
+      "producer_registers":           {"run_type": "compiled"},
+      "in_flight":                    {"run_type": "compiled"},
+      "promotion_steps":              {"run_type": "compiled"},
+      "staged_rows":                  {"run_type": "compiled"},
+      "staged_row_padding":           {"run_type": "compiled"}
+    }
+  },
+  "head_weight_grad": {
+    "knobs": {
+      "m":                            {"run_type": "launched"},
+      "n":                            {"run_type": "launched"},
+      "k":                            {"run_type": "launched"},
+      "block_rows_per_group":         {"run_type": "launched"},
+      "blocks":                       {"run_type": "launched"},
+      "splits":                       {"run_type": "launched"},
+      "splits_sum_threads_per_block": {"run_type": "launched"},
+      "row_groups":                   {"run_type": "compiled"},
+      "columns":                      {"run_type": "compiled"},
+      "stages":                       {"run_type": "compiled"},
+      "cluster":                      {"run_type": "compiled"},
+      "producer_registers":           {"run_type": "compiled"},
+      "in_flight":                    {"run_type": "compiled"},
+      "promotion_steps":              {"run_type": "compiled"},
+      "staged_rows":                  {"run_type": "compiled"},
+      "staged_row_padding":           {"run_type": "compiled"}
+    }
+  }
+}

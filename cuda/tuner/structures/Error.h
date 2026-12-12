@@ -20,6 +20,7 @@ constexpr const char* cannot_open = "cannot open the file";
 constexpr const char* unknown_value = "unknown value";
 constexpr const char* not_found = "not found";
 constexpr const char* cuda_failed = "a CUDA call failed";
+constexpr const char* nvml_failed = "an NVML call failed";
 constexpr const char* command_failed = "a command failed";
 constexpr const char* wrong_count = "wrong number of values (what for, how many it needs, how many it got)";
 }  // namespace error_message

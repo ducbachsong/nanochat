@@ -1,7 +1,12 @@
-// Tokenizer.h: turns a kernel's settings into the model's token ids, using dictionary.json.
+// Tokenizer.h: turns a kernel's settings into the model's inputs, using dictionary.json: each knob's token id, and
+// each knob's normalized value.
+//
+// A knob read by its value has a group of token ids in dictionary.json, one for each value. A knob that is a size has
+// one token id whatever its size, and its size goes to the model on its own, normalized.
 #ifndef TUNER_STRUCTURES_TOKENIZER_H
 #define TUNER_STRUCTURES_TOKENIZER_H
 
+#include <cmath>
 #include <cstddef>
 #include <fstream>
 #include <string>
@@ -9,12 +14,12 @@
 
 #include "../config/config.h"
 #include "Error.h"
-#include "KernelSetting.h"
 #include "../lib/json.hpp"
 
 namespace tuner {
 
-/// Turns settings into token ids: each value of each knob has a token id of its own in dictionary.json.
+/// Turns settings into token ids and token values: each value of a knob read by its value has a token id of its own in
+/// dictionary.json, and a knob that is a size has one token id and gives its size, normalized.
 class Tokenizer {
  private:
   nlohmann::ordered_json dictionary_;  // dictionary.json as it is in the file.
@@ -38,21 +43,8 @@ class Tokenizer {
     set_vocab_size(vocab_size);
   }
 
-  /// Returns every setting's token ids, in the settings' order.
-  ///
-  ///   knob_names        the knobs' names, as the settings file's first line gives them
-  ///   kernel_settings   the settings
-  std::vector<std::vector<int>> convert_settings_to_token_ids(const std::vector<std::string>& knob_names, const std::vector<KernelSetting>& kernel_settings) const {
-    std::vector<std::vector<int>> settings_token_ids;
-    for (const KernelSetting& kernel_setting : kernel_settings) {
-      const std::vector<int>& knob_values = kernel_setting.get_knob_values();
-      const std::vector<int> token_ids = convert_setting_to_token_ids(knob_names, knob_values);
-      settings_token_ids.push_back(token_ids);
-    }
-    return settings_token_ids;
-  }
-
-  /// Returns one setting's token ids: each knob's value looked up in the dictionary, in the setting's order.
+  /// Returns one setting's token ids, in the setting's order: a size's one token id, or the token id of the value of a
+  /// knob read by its value.
   ///
   ///   knob_names    the knobs' names, as the settings file's first line gives them
   ///   knob_values   the setting's values, in the same order
@@ -62,15 +54,48 @@ class Tokenizer {
     std::vector<int> token_ids;
     for (std::size_t knob_index = 0; knob_index < knob_names.size(); ++knob_index) {
       const std::string& knob_name = knob_names[knob_index];
+      const nlohmann::ordered_json& knob_json = knobs_json.at(knob_name);
+      // A size's entry is its one token id; any other knob's is a group of them, one for each value.
+      const bool is_size = knob_json.is_number();
+      if (is_size) {
+        const int token_id = knob_json.get<int>();
+        token_ids.push_back(token_id);
+        continue;
+      }
       // JSON keys are text, so the value is looked up as text.
       const int knob_value = knob_values[knob_index];
       const std::string value_text = std::to_string(knob_value);
-      const nlohmann::ordered_json& knob_json = knobs_json.at(knob_name);
       const nlohmann::ordered_json& token_json = knob_json.at(value_text);
       const int token_id = token_json.get<int>();
       token_ids.push_back(token_id);
     }
     return token_ids;
+  }
+
+  /// Returns one setting's token values, in the setting's order: a size normalized, (log2(size) - size_log2_mean) /
+  /// size_log2_spread, and 0 for a knob read by its value, whose token id already says its value.
+  ///
+  ///   knob_names    the knobs' names, as the settings file's first line gives them
+  ///   knob_values   the setting's values, in the same order
+  std::vector<float> convert_setting_to_token_values(const std::vector<std::string>& knob_names, const std::vector<int>& knob_values) const {
+    const nlohmann::ordered_json& dictionary = get_dictionary();
+    const nlohmann::ordered_json& knobs_json = dictionary.at(dictionary_knobs_key);
+    std::vector<float> token_values;
+    for (std::size_t knob_index = 0; knob_index < knob_names.size(); ++knob_index) {
+      const std::string& knob_name = knob_names[knob_index];
+      const nlohmann::ordered_json& knob_json = knobs_json.at(knob_name);
+      // A size's entry is its one token id; any other knob's is a group of them, one for each value.
+      const bool is_size = knob_json.is_number();
+      if (!is_size) {
+        token_values.push_back(0.0f);
+        continue;
+      }
+      const int knob_value = knob_values[knob_index];
+      const float size_log2 = std::log2(static_cast<float>(knob_value));
+      const float token_value = (size_log2 - size_log2_mean) / size_log2_spread;
+      token_values.push_back(token_value);
+    }
+    return token_values;
   }
 
   /// Returns how many token ids there are, 0 included: the dictionary's largest token id + 1.

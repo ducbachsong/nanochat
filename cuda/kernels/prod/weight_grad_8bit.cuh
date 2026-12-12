@@ -22,7 +22,7 @@
 #include "../round_8bit.cuh"         // the 8-bit copies: round_8bit_per_tensor, ROUND_8BIT_ROW_LENGTH_MULTIPLE
 #include "../../structures/Product8bitCopies.cuh"
 
-// the setting's defaults: the tuner sweeps each knob, as kernels_config.json lists them
+// the setting's defaults: the tuner sweeps each knob, as data_set_config.json lists them
 #define WEIGHT_GRAD_8BIT_STREAM_K (-1)                        // as SPLITS (or a launch's splits): stream-K, the full rounds' squares whole and the last round's steps shared by every block (CLUSTER 1, every block at once)
 #define WEIGHT_GRAD_8BIT_PRODUCER_REGISTERS 48                // with 2 consumer warpgroups: the producer's registers a thread (setmaxnreg), the consumers take the rest; the tuner sweeps it
 #define WEIGHT_GRAD_8BIT_IN_FLIGHT 0                          // steps of WGMMAs left running while the threads go on (STAGES - 1 at most: the set must be free); the tuner sweeps it
